@@ -632,6 +632,22 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         url: '/memberships',
       };
     }
+    case 'intro_finished':
+    case 'intro_upgrade_followup': {
+      const plans = (Array.isArray(p.plans) ? p.plans : []) as { code: string; name: string; price_cents: number; classes: number; highlight: string | null }[];
+      const list = plans.map((x) => `• ${x.name}: ${x.classes} classes a month, ${eur(x.price_cents)}/month${x.highlight === 'recommended' ? ' (most popular)' : ''}\n  ${site()}/checkout/${x.code}`).join('\n');
+      return n.kind === 'intro_finished'
+        ? {
+          subject: 'You did it! 🎉 Your intro classes are done',
+          text: `${hi}\n\nThat was your last class on the ${p.plan_name}. We loved having you on the floor!\n\nKeep the rhythm going with a monthly plan. One tap and you’re in:\n\n${list}\n\nMulti-Style and Committed book any class style (Single Style is one style), and you can pause your plan when you travel.\n\nSee you next week?\nDrop Studios\n\nDon’t want these emails? Turn off email updates in My Membership.`,
+          url: '/memberships',
+        }
+        : {
+          subject: 'Keep your spot in class 💃',
+          text: `${hi}\n\nYesterday was your last intro class. The best way to keep improving is to keep coming every week, and a monthly plan makes it easy (and cheaper than paying per class):\n\n${list}\n\nQuestions about which plan fits you? Just reply, or ask us at reception.\n\nDrop Studios\n\nDon’t want these emails? Turn off email updates in My Membership.`,
+          url: '/memberships',
+        };
+    }
     case 'winback':
       return {
         subject: 'We miss you at Drop 💛',

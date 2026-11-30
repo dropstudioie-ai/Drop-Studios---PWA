@@ -13,6 +13,7 @@ import { classImage } from '../config/classImages';
 import StaffHome from './StaffHome';
 import { FeedbackPrompt } from './Feedback';
 import { MyBookings } from '../components/MyBookings';
+import { IntroUpgradeCard } from '../components/IntroUpgradeCard';
 
 export default function Home() {
   const { isStaff } = useAuth();
@@ -57,6 +58,7 @@ function MemberHome() {
       </section>
 
       {session && <div className="container-page pt-6"><FeedbackPrompt /></div>}
+      {session && <IntroUpgradeCard userId={session.user.id} />}
       {session && <MyBookings />}
 
       <section className="container-page py-10 sm:py-12">

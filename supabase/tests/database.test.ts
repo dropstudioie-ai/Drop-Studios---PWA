@@ -1148,7 +1148,8 @@ run('database: plans, booking, allowances, pauses, security', () => {
       // Pack ending: an Intro with no classes left.
       const c = await createUser(db, 'PackEnder');
       const { membershipId } = await buy(c, 'intro-3');
-      await db.query(`update memberships set classes_remaining = 0 where id = $1`, [membershipId]);
+      // A used-up class pack (a finished Intro Offer gets the intro upgrade emails instead).
+      await db.query(`update memberships set classes_remaining = 0, plan_name = '5-Class pack' where id = $1`, [membershipId]);
       await db.query(`update app_settings set winback_from = current_date`);
       const [{ r }] = (await db.query(`select retention_jobs() r`)).rows;
       expect(r.pack_ending).toBeGreaterThanOrEqual(1);
@@ -1374,6 +1375,34 @@ run('database: plans, booking, allowances, pauses, security', () => {
     const small = await makeSession({ style: 'fitdance', startsInMinutes: 3100, capacity: 2 });
     await expectError(as(db, user(m), `select book_class_with_guests($1, $2, $3)`, [small, membershipId, ['Ana', 'Bia']]), 'not_enough_spots_for_friend');
     expect(await left()).toBe(5);   // nothing booked, nothing charged
+  });
+
+  it('after the last intro class: an upgrade email about an hour later, a follow-up the next day, not twice, not after upgrading', async () => {
+    const m = await createUser(db, 'IntroDone');
+    await db.query(`update profiles set notify_email = true where id = $1`, [m]);
+    const { membershipId } = await buy(m, 'intro-3', undefined, 'dev_test');
+    const s = await makeSession({ style: 'fitdance', startsInMinutes: -120 });   // ended an hour ago
+    await db.query(`insert into bookings (user_id, session_id, membership_id, status) values ($1, $2, $3, 'attended')`, [m, s, membershipId]);
+    await db.query(`update memberships set classes_remaining = 0, activated_at = coalesce(activated_at, now() - interval '5 days') where id = $1`, [membershipId]);
+    const count = async (kind: string) => (await db.query(`select count(*)::int n from notification_outbox where user_id = $1 and kind = $2`, [m, kind])).rows[0].n as number;
+    await db.query(`select intro_upgrade_jobs()`); await db.query(`select intro_upgrade_jobs()`);
+    expect(await count('intro_finished')).toBe(1);
+    expect((await db.query(`select payload from notification_outbox where user_id = $1 and kind = 'intro_finished'`, [m])).rows[0].payload.plans.map((x: { code: string }) => x.code)).toContain('multi-8');
+    await db.query(`select retention_jobs()`);
+    expect(await count('pack_ending')).toBe(0);   // the intro emails replace the generic one
+    await db.query(`update class_sessions set starts_at = now() - interval '26 hours', ends_at = now() - interval '25 hours' where id = $1`, [s]);
+    await db.query(`select intro_upgrade_jobs()`);
+    expect(await count('intro_upgrade_followup')).toBe(1);
+    // Someone who already picked a plan gets nothing.
+    const u = await createUser(db, 'IntroUpgraded');
+    await db.query(`update profiles set notify_email = true where id = $1`, [u]);
+    const { membershipId: mi } = await buy(u, 'intro-3', undefined, 'dev_test');
+    await db.query(`insert into bookings (user_id, session_id, membership_id, status) values ($1, $2, $3, 'attended')`, [u, await makeSession({ style: 'fitdance', startsInMinutes: -120 }), mi]);
+    await db.query(`update memberships set classes_remaining = 0 where id = $1`, [mi]);
+    await buy(u, 'multi-5', undefined, 'dev_test');
+    await db.query(`select intro_upgrade_jobs()`);
+    expect((await db.query(`select count(*)::int n from notification_outbox where user_id = $1 and kind like 'intro_%'`, [u])).rows[0].n).toBe(0);
+    await db.query(`delete from notification_outbox where user_id in ($1, $2)`, [m, u]);   // leave the outbox as other tests expect it
   });
 
   it('asks for feedback after the first class in a style, every 6th, and after events', async () => {
