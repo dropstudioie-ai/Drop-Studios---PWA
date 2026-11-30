@@ -7,7 +7,7 @@ export interface RentalQuote { addons_cents: number; dj_cents: number; marketing
 export interface Busy { starts_at: string; ends_at: string; what: 'Drop class' | 'Booked' }
 export interface RentalBooking {
   id: string; user_id: string; series_id: string | null; month_key: string | null; starts_at: string; ends_at: string; is_party: boolean;
-  purpose: string | null; group_name: string | null; people: number | null; status: RentalStatus; approval_reasons: string[];
+  purpose: string | null; group_name: string | null; people: number | null; status: RentalStatus; approval_reasons: string[]; decided_by?: string | null;
   rent_cents: number; cleaning_cents: number; total_cents: number; dj_minutes: number; marketing_weeks: number; addons_cents: number; payment_id: string | null; hold_expires_at: string | null;
   admin_note: string | null; refund_cents: number | null; refund_status: string | null; created_at: string;
 }

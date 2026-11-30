@@ -223,13 +223,16 @@ function StudioBookings({ uid }: { uid: string }) {
   const [moving, setMoving] = useState<RentalBooking | null>(null);
   const [day, setDay] = useState(''); const [time, setTime] = useState('10:00');
   const now = Date.now();
-  const rows = (list.data ?? []).filter((b) => new Date(b.ends_at).getTime() > now - 864e5 && !['declined', 'expired', 'released', 'cancelled'].includes(b.status) || (b.status === 'cancelled' && new Date(b.starts_at).getTime() > now));
+  // An approval whose time to pay ran out: still payable while nobody else has booked the time.
+  const lapsed = (b: RentalBooking) => Boolean(b.decided_by) && new Date(b.starts_at).getTime() > now
+    && (b.status === 'expired' || (b.status === 'awaiting_payment' && b.hold_expires_at != null && new Date(b.hold_expires_at).getTime() <= now));
+  const rows = (list.data ?? []).filter((b) => new Date(b.ends_at).getTime() > now - 864e5 && !['declined', 'expired', 'released', 'cancelled'].includes(b.status) || (b.status === 'cancelled' && new Date(b.starts_at).getTime() > now) || lapsed(b));
   if (!list.data?.length) return null;
   const hm = (iso: string) => new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
   const dayLabel = (iso: string) => new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
   // Unpaid bookings are paid together: a weekly series month by month, others one by one.
   const groups = new Map<string, RentalBooking[]>();
-  for (const b of rows.filter((x) => (x.status === 'awaiting_payment' || x.status === 'held') && (!x.hold_expires_at || new Date(x.hold_expires_at).getTime() > now))) {
+  for (const b of rows.filter((x) => ((x.status === 'awaiting_payment' || x.status === 'held') && (!x.hold_expires_at || new Date(x.hold_expires_at).getTime() > now)) || lapsed(x))) {
     const k = b.series_id ? `${b.series_id}:${b.month_key}` : b.id;
     groups.set(k, [...(groups.get(k) ?? []), b]);
   }
@@ -244,7 +247,7 @@ function StudioBookings({ uid }: { uid: string }) {
       {[...groups.values()].map((g) => (
         <div key={g[0].id} className="mt-3"><Notice tone="warn">
           <strong>{g[0].status === 'held' ? `Keep your weekly slot: ${g.length} date${g.length === 1 ? '' : 's'} next month` : `${g.length > 1 ? `${g.length} dates` : dayLabel(g[0].starts_at)} waiting for payment`}</strong>
-          {g[0].hold_expires_at && <> · pay by {fmt.dateTime(g[0].hold_expires_at)}</>}
+          {lapsed(g[0]) ? <> · the time to pay has passed, but you can still pay now if nobody else has booked it</> : g[0].hold_expires_at && <> · pay by {fmt.dateTime(g[0].hold_expires_at)}</>}
           <button className="btn-primary btn-sm ml-2" disabled={busy === g[0].id} onClick={() => void pay(g.map((x) => x.id))}>{busy === g[0].id ? <Spinner className="h-4 w-4" /> : `Pay ${formatPrice(g.reduce((n, x) => n + x.total_cents, 0), 'EUR')}`}</button>
         </Notice></div>
       ))}
@@ -255,7 +258,7 @@ function StudioBookings({ uid }: { uid: string }) {
             <li key={b.id} className="p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span><span className="font-semibold">{dayLabel(b.starts_at)}, {hm(b.starts_at)}–{hm(b.ends_at)}</span>{b.is_party && ' 🎉'}{b.group_name && <span className="text-muted"> · {b.group_name}</span>}
-                  <span className={`block text-xs ${b.status === 'confirmed' ? 'text-success' : 'text-muted'}`}>{STATUS_LABEL[b.status]}{b.refund_cents ? ` · refund ${formatPrice(b.refund_cents, 'EUR')} ${b.refund_status === 'refunded' ? 'sent' : b.refund_status === 'failed' ? 'failed (we’ll sort it)' : 'on its way'}` : ''}</span></span>
+                  <span className={`block text-xs ${b.status === 'confirmed' ? 'text-success' : 'text-muted'}`}>{lapsed(b) ? 'Approved: time to pay has passed, pay now if still free' : STATUS_LABEL[b.status]}{b.refund_cents ? ` · refund ${formatPrice(b.refund_cents, 'EUR')} ${b.refund_status === 'refunded' ? 'sent' : b.refund_status === 'failed' ? 'failed (we’ll sort it)' : 'on its way'}` : ''}</span></span>
                 {b.status !== 'cancelled' && hoursLeft > 0 && (
                   <span className="flex gap-2">
                     {hoursLeft >= 24 && b.status !== 'pending_approval' && <button className="btn-ghost btn-sm" onClick={() => { setMoving(b); setDay(localDateKey(new Date(b.starts_at))); setTime(hm(b.starts_at)); }}>Move</button>}

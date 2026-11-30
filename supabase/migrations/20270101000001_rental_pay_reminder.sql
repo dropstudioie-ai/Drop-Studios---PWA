@@ -1,4 +1,5 @@
--- Approved rentals: the approval email says when to pay by; a reminder goes out about an hour before an unpaid approval is released.
+-- Approved rentals: the approval email says when to pay by; a reminder goes out about an hour before an unpaid approval is released;
+-- after that the time is free for others, but the renter can still pay for it without asking again while nobody else has taken it.
 CREATE OR REPLACE FUNCTION public.admin_decide_rental(p_booking_id uuid, p_approve boolean, p_note text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -121,3 +122,46 @@ begin
   return jsonb_build_object('expired', n_exp, 'released', n_rel);
 end;
 $function$;
+
+create or replace function public.create_rental_checkout(p_booking_ids uuid[], p_idempotency_key text, p_provider public.payment_provider)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid := auth.uid();
+  cfg public.rental_settings := (select r from public.rental_settings r limit 1);
+  pay public.payments;
+  v_total int; v_n int; v_first timestamptz; b public.rental_bookings;
+begin
+  if v_uid is null then perform public._fail('not_authenticated'); end if;
+  if p_provider not in ('square', 'dev_test') then perform public._fail('invalid_provider'); end if;
+  if coalesce(length(p_idempotency_key), 0) < 8 then perform public._fail('invalid_idempotency_key'); end if;
+  select * into pay from public.payments where user_id = v_uid and idempotency_key = p_idempotency_key;
+  if not found then
+    perform 1 from public.rental_bookings where id = any (p_booking_ids) for update;
+    -- An approval whose time to pay ran out can still be paid while the time is free: no need to ask again.
+    for b in select * from public.rental_bookings where id = any (p_booking_ids) and user_id = v_uid and decided_by is not null
+               and starts_at > now() and (status = 'expired' or (status = 'awaiting_payment' and hold_expires_at <= now())) loop
+      perform public._rental_check(v_uid, b.starts_at, b.ends_at, b.id);   -- fails if a class, a regular hire or someone else now has the time
+      begin
+        update public.rental_bookings set status = 'awaiting_payment', hold_expires_at = now() + make_interval(mins => cfg.hold_minutes) where id = b.id;
+      exception when exclusion_violation then perform public._fail('rental_unavailable');
+      end;
+    end loop;
+    select count(*), sum(total_cents), min(starts_at) into v_n, v_total, v_first from public.rental_bookings
+    where id = any (p_booking_ids) and user_id = v_uid and status in ('awaiting_payment', 'held')
+      and (hold_expires_at is null or hold_expires_at > now());
+    if v_n is distinct from cardinality(p_booking_ids) or v_n = 0 then perform public._fail('rental_not_payable'); end if;
+    insert into public.payments (user_id, plan_snapshot, amount_cents, currency, provider, is_test, idempotency_key, created_by, kind)
+    values (v_uid, jsonb_build_object('plan_name', 'Studio rental' || case when v_n > 1 then format(' (%s bookings)', v_n) else '' end,
+      'class_count', v_n, 'billing_interval', 'one_off'), v_total, 'EUR', p_provider, p_provider = 'dev_test', p_idempotency_key, v_uid, 'rental')
+    returning * into pay;
+    -- Paying keeps the slot a little longer (held next-month slots keep their month-end deadline).
+    update public.rental_bookings set payment_id = pay.id,
+      hold_expires_at = case when status = 'awaiting_payment' then greatest(hold_expires_at, now() + make_interval(mins => cfg.hold_minutes)) else hold_expires_at end
+    where id = any (p_booking_ids);
+  end if;
+  return jsonb_build_object('payment_id', pay.id, 'status', pay.status, 'amount_cents', pay.amount_cents, 'currency', pay.currency,
+    'plan_name', pay.plan_snapshot ->> 'plan_name', 'class_count', (pay.plan_snapshot ->> 'class_count')::int, 'provider', pay.provider,
+    'provider_session_id', pay.provider_session_id, 'is_test', pay.is_test, 'superseded', '[]'::jsonb, 'plan_id', null,
+    'billing_interval', 'one_off', 'commitment_months', null, 'kind', 'rental');
+end;
+$$;
