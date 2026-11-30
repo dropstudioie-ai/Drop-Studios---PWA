@@ -85,6 +85,7 @@ function SalesOverview() {
           <CancelRequests />
           <HeldMoves />
           <PaymentsToReview />
+          <UnfinishedCheckouts />
           <CancelledPaidClasses />
           {d.test_payments_excluded > 0 && <div className="mb-4"><Notice tone="test">{d.test_payments_excluded} TEST payment(s) in this period are excluded from all revenue figures.</Notice></div>}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -187,6 +188,50 @@ const REVIEW_REASON: Record<string, string> = {
   paid_after_cancel: 'Paid after the booking had already been cancelled (the hold ran out). Check they have a booking or a credit, or refund them.',
   rental_slot_lost: 'Paid for a studio rental, but someone else took one of the slots. Move them or refund that date.',
 };
+
+const KIND_LABEL: Record<string, string> = { membership: 'Membership', drop_in: 'Drop In', ticket: 'Event ticket', rental: 'Studio rental', gift_card: 'Gift card' };
+
+/** Payments someone started in the last 2 days but didn't finish: what it was, and whether they paid after all. */
+function UnfinishedCheckouts() {
+  const toast = useToast();
+  const list = useAsync(async () => {
+    const since = new Date(Date.now() - 2 * 864e5).toISOString();
+    const rows = unwrap(await supabase.from('payments').select('id, kind, amount_cents, currency, created_at, user_id, plan_snapshot, member:profiles!payments_user_id_fkey(full_name, email, phone)')
+      .eq('status', 'pending').gte('created_at', since).order('created_at', { ascending: false })) as unknown as
+      { id: string; kind: string; amount_cents: number; currency: string; created_at: string; user_id: string; plan_snapshot: { plan_name?: string } | null; member: { full_name: string | null; email: string | null; phone: string | null } | null }[];
+    if (!rows.length) return [];
+    const paid = unwrap(await supabase.from('payments').select('user_id, kind, amount_cents, created_at').eq('status', 'succeeded').in('user_id', [...new Set(rows.map((r) => r.user_id))]).gte('created_at', since)) as
+      { user_id: string; kind: string; amount_cents: number; created_at: string }[];
+    return rows.map((r) => ({ ...r, paidAfter: paid.some((p) => p.user_id === r.user_id && p.kind === r.kind && p.created_at > r.created_at) }));
+  }, []);
+  const rows = list.data ?? [];
+  const focus = useFocus('unfinished', rows.length > 0);
+  if (!rows.length) return null;
+  const clear = async (id: string, who: string) => {
+    if (!confirm(`Clear ${who}’s unfinished checkout? Nothing was paid on it. If it was holding a class spot, the spot is released.`)) return;
+    try { unwrap(await supabase.rpc('admin_cancel_checkout', { p_payment_id: id })); toast('Cleared'); list.reload(); } catch (e) { toast((e as Error).message, 'error'); }
+  };
+  return (
+    <div id="unfinished" className={`mb-6 ${focus} rounded-2xl border-2 border-accent-500 bg-accent-50 p-4`}>
+      <p className="font-bold">🛒 Unfinished checkouts (last 2 days)</p>
+      <p className="text-xs text-muted">Someone opened the payment page but didn’t pay. Nothing was charged. They clear by themselves after 2 days.</p>
+      <ul className="mt-2 divide-y divide-accent-500/30 text-sm">
+        {rows.map((r) => {
+          const who = r.member?.full_name ?? 'Member';
+          return (
+            <li key={r.id} className="space-y-1 py-3">
+              <p><Link className="font-semibold underline" to={`/admin/customers?user=${r.user_id}`}>{who}</Link> · {r.plan_snapshot?.plan_name ?? KIND_LABEL[r.kind] ?? r.kind} · {formatPrice(r.amount_cents, r.currency)} · started {fmt.dateTime(r.created_at)}</p>
+              {r.paidAfter
+                ? <p className="font-semibold text-success">✅ They paid for it straight after (a second attempt went through). Nothing to do: you can clear this one.</p>
+                : <p className="text-ink-soft">⚠️ They haven’t paid yet. They may have changed their mind or had a card problem. You could get in touch{r.member?.phone ? <>: <a className="font-semibold text-brand-700" href={`tel:${r.member.phone.replace(/\s/g, '')}`}>{r.member.phone}</a></> : ''}{r.member?.email ? <> · <a className="text-brand-700" href={`mailto:${r.member.email}`}>{r.member.email}</a></> : ''}.</p>}
+              <button className="btn-outline btn-sm" onClick={() => void clear(r.id, who)}>Clear</button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 /** Payments flagged by the system: open the member to sort it, then mark it reviewed. */
 function PaymentsToReview() {
