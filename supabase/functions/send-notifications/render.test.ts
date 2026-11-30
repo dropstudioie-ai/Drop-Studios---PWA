@@ -302,3 +302,15 @@ Deno.test('pack ending and win-back emails', () => {
   assertStringIncludes(soon.text, '2 classes to use');
   assertStringIncludes(render({ kind: 'winback', full_name: 'Ana', payload: {} })!.subject, 'We miss you');
 });
+
+Deno.test('rental approved email says one more step is needed; reminder says when it is released', () => {
+  const base = { starts_at: '2026-12-12T15:30:00Z', ends_at: '2026-12-12T19:00:00Z', total_cents: 11750, pay_within_hours: 5, pay_by: '2026-12-01T18:00:00Z', occurrences: 1 };
+  const a = render({ kind: 'rental_approved', payload: base, full_name: 'Liz Test' })!;
+  assertStringIncludes(a.subject, 'pay to secure');
+  assertStringIncludes(a.text, 'NOT confirmed yet');
+  assertStringIncludes(a.text, '€117.50');
+  assertStringIncludes(a.text, 'by Tue, 1 Dec, 18:00');
+  const r = render({ kind: 'rental_pay_reminder', payload: base, full_name: 'Liz Test' })!;
+  assertStringIncludes(r.subject, 'released at 18:00');
+  assertStringIncludes(r.text, 'Pay by Tue, 1 Dec, 18:00');
+});

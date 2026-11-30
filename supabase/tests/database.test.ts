@@ -2416,6 +2416,29 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await as(db, user(admin), `select admin_decide_rental($1, true, 'Welcome!')`, [r.booking_ids[0]]);
       const [{ c }] = await as<{ c: { payment_id: string; amount_cents: number } }>(db, user(fresh), `select create_rental_checkout($1, $2, 'square') c`, [r.booking_ids, randomUUID()]);
       expect(c.amount_cents).toBe(2500);
+      // Approved but unpaid: one reminder about an hour before the time is released (never twice).
+      const [{ r: r2 }] = await as<{ r: { booking_ids: string[] } }>(db, user(fresh), `select request_rental($1, $2, false, 'Rehearsal', null, 3, false, true) r`, [await at(4, 3, '10:00'), plus(await at(4, 3, '10:00'), 60)]);
+      expect((await db.query(`select status from rental_bookings where id = $1`, [r2.booking_ids[0]])).rows[0].status).toBe('pending_approval');
+      await as(db, user(admin), `select admin_decide_rental($1, true, null)`, [r2.booking_ids[0]]);
+      const approved = (await db.query(`select payload from notification_outbox where kind = 'rental_approved' and dedupe_key = $1`, [`rental_decided:${r2.booking_ids[0]}`])).rows[0].payload;
+      expect(approved.pay_by).toBeTruthy();
+      expect(approved.total_cents).toBe(2500);
+      await db.query(`update rental_bookings set hold_expires_at = now() + interval '40 minutes' where id = $1`, [r2.booking_ids[0]]);
+      await db.query(`select rental_jobs()`); await db.query(`select rental_jobs()`);
+      expect((await db.query(`select count(*)::int n from notification_outbox where kind = 'rental_pay_reminder' and user_id = $1`, [fresh])).rows[0].n).toBe(1);
+      // The time to pay runs out: others can book it, but the renter can still pay while it's free.
+      await db.query(`update rental_bookings set hold_expires_at = now() - interval '1 minute' where id = $1`, [r2.booking_ids[0]]);
+      await db.query(`select rental_jobs()`);
+      expect((await db.query(`select status from rental_bookings where id = $1`, [r2.booking_ids[0]])).rows[0].status).toBe('expired');
+      const [{ c: lateCheckout }] = await as<{ c: { amount_cents: number } }>(db, user(fresh), `select create_rental_checkout($1, $2, 'square') c`, [r2.booking_ids, randomUUID()]);
+      expect(lateCheckout.amount_cents).toBe(2500);
+      expect((await db.query(`select status from rental_bookings where id = $1`, [r2.booking_ids[0]])).rows[0].status).toBe('awaiting_payment');
+      // ...but not once someone else has taken the time.
+      await db.query(`update rental_bookings set status = 'expired', payment_id = null where id = $1`, [r2.booking_ids[0]]);
+      const other = await confirmedRenter('RentTaker');
+      const slot = (await db.query(`select starts_at, ends_at from rental_bookings where id = $1`, [r2.booking_ids[0]])).rows[0];
+      await as(db, user(other), `select request_rental($1, $2, false, 'x', null, 3, false, true)`, [slot.starts_at, slot.ends_at]);
+      await expectError(as(db, user(fresh), `select create_rental_checkout($1, $2, 'square')`, [r2.booking_ids, randomUUID()]), 'rental_unavailable');
       await as(db, service, `select fulfill_payment($1, 'square', 'pi_rent', $2, 2500, 'eur')`, [c.payment_id, `evt_${randomUUID()}`]);
       expect((await db.query(`select status from rental_bookings where id = $1`, [r.booking_ids[0]])).rows[0].status).toBe('confirmed');
 
