@@ -314,3 +314,14 @@ Deno.test('rental approved email says one more step is needed; reminder says whe
   assertStringIncludes(r.subject, 'released at 18:00');
   assertStringIncludes(r.text, 'Pay by Tue, 1 Dec, 18:00');
 });
+
+Deno.test('intro finished: one-tap monthly plan links, then a follow-up the next day', () => {
+  const plans = [{ code: 'multi-5', name: 'Multi-Style', price_cents: 5500, classes: 5, highlight: null }, { code: 'multi-8', name: 'Committed', price_cents: 7900, classes: 8, highlight: 'recommended' }];
+  const a = render({ kind: 'intro_finished', payload: { plan_name: '3-Class Intro Offer', plans }, full_name: 'Ana Test' })!;
+  assertStringIncludes(a.subject, 'intro classes are done');
+  assertStringIncludes(a.text, '/checkout/multi-8');
+  assertStringIncludes(a.text, '€79.00/month (most popular)');
+  const b = render({ kind: 'intro_upgrade_followup', payload: { plan_name: '3-Class Intro Offer', plans }, full_name: 'Ana Test' })!;
+  assertStringIncludes(b.text, 'Yesterday was your last intro class');
+  assertStringIncludes(b.text, '/checkout/multi-5');
+});
