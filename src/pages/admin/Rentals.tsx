@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAsync } from '../../lib/useAsync';
 import { useFocus } from '../../lib/focus';
-import { REASON_LABEL, rentals, STATUS_LABEL, type AdminRental, type RentalBlock, type RentalSettings } from '../../lib/rentals';
+import { addDaysToKey, formatKey, localDateKey, zonedTime } from '../../domain/time';
+import { HALF_HOURS, REASON_LABEL, rentals, STATUS_LABEL, toMinutes, type AdminRental, type RentalBlock, type RentalSettings } from '../../lib/rentals';
 import { cancelRental } from '../../lib/payments';
 import { formatPrice, parseEurosToCents } from '../../domain/money';
 import { messageFor } from '../../domain/messages';
@@ -37,6 +38,50 @@ function Request({ r, count, onDone }: { r: AdminRental; count: number; onDone: 
         <button className="btn-ghost btn-sm" disabled={busy} onClick={() => void decide(false)}>Decline</button>
       </div>
     </li>
+  );
+}
+
+/** Move a booking to another day/time (same length). Taken times are greyed out; the server checks clashes again. */
+function MoveBooking({ r, onDone, onClose }: { r: AdminRental; onDone: () => void; onClose: () => void }) {
+  const toast = useToast();
+  const mins = (new Date(r.ends_at).getTime() - new Date(r.starts_at).getTime()) / 60e3;
+  const [day, setDay] = useState(localDateKey(new Date(r.starts_at)));
+  const [time, setTime] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const busy = useAsync(() => rentals.busy(zonedTime(day, 0), zonedTime(addDaysToKey(day, 1), 0)), [day]);
+  // Leave this booking itself out, so its own slot doesn't block moving it by 30 minutes.
+  const others = (busy.data ?? []).filter((b) => !(new Date(b.starts_at).getTime() === new Date(r.starts_at).getTime() && new Date(b.ends_at).getTime() === new Date(r.ends_at).getTime()));
+  const taken = (h: string) => {
+    const a = zonedTime(day, toMinutes(h)).getTime(), b = a + mins * 60e3;
+    return a < Date.now() || others.some((x) => new Date(x.starts_at).getTime() < b && new Date(x.ends_at).getTime() > a);
+  };
+  const endOf = (h: string) => { const m = toMinutes(h) + mins; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${m % 60 ? '30' : '00'}`; };
+  const save = async () => {
+    if (!time) return;
+    if (!confirm(`Move ${r.group_name ?? r.renter}'s booking to ${formatKey(day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}–${endOf(time)}? They'll be told by email.`)) return;
+    setSaving(true);
+    try { await rentals.reschedule(r.booking_id, zonedTime(day, toMinutes(time))); toast('Moved: they’ve been told by email'); onDone(); }
+    catch (e) { toast(messageFor((e as Error).message), 'error'); } finally { setSaving(false); }
+  };
+  return (
+    <div className="mt-2 w-full rounded-2xl border-2 border-brand-400 bg-brand-50 p-3">
+      <p className="text-sm font-semibold">Move to (same length, {mins / 60} h). Grey times are taken.</p>
+      <input className="input mt-2 max-w-48" type="date" min={localDateKey(new Date())} value={day} onChange={(e) => { if (e.target.value) { setDay(e.target.value); setTime(null); } }} />
+      {busy.loading && !busy.data ? <Spinner className="mt-3 h-5 w-5" /> : (
+        <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+          {HALF_HOURS.filter((h) => toMinutes(h) + mins <= 1440).map((h) => {
+            const t = taken(h), on = h === time;
+            return <button key={h} type="button" disabled={t} onClick={() => setTime(h)}
+              className={`rounded-lg border py-1 text-xs font-bold ${on ? 'border-brand-600 bg-brand-600 text-white' : t ? 'cursor-not-allowed border-transparent bg-line/60 text-muted line-through' : 'border-line bg-white'}`}>{h}</button>;
+          })}
+        </div>
+      )}
+      {others.length > 0 && <p className="mt-2 text-xs text-muted">That day: {others.map((b) => `${when(b.starts_at, b.ends_at).split(', ')[1]} ${b.what}`).join(' · ')}</p>}
+      <div className="mt-3 flex gap-2">
+        <button className="btn-primary btn-sm" disabled={!time || saving} onClick={() => void save()}>{saving ? <Spinner className="h-4 w-4" /> : time ? `Move to ${time}–${endOf(time)}` : 'Pick a time'}</button>
+        <button className="btn-ghost btn-sm" onClick={onClose}>Close</button>
+      </div>
+    </div>
   );
 }
 
@@ -162,6 +207,7 @@ export default function AdminRentals() {
   const list = useAsync(() => rentals.admin(from, to), []);
   const settings = useAsync(() => rentals.settings(), []);
   const [busy, setBusy] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
   const focusReq = useFocus('requests', !!list.data && list.data.some((r) => r.status === 'pending_approval'));
   if (list.loading && !list.data) return <PageSpinner />;
   if (list.error) return <ErrorNotice error={list.error} onRetry={list.reload} />;
@@ -189,6 +235,8 @@ export default function AdminRentals() {
               <li key={r.booking_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{when(r.starts_at, r.ends_at)}</strong> · {r.group_name ?? r.renter}{r.is_party ? ' 🎉' : ''}{r.series ? ' · weekly' : ''}
                   <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · {r.renter}{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span></span>
+                <span className="flex gap-1">
+                <button className="btn-ghost btn-sm" onClick={() => setMoving(moving === r.booking_id ? null : r.booking_id)}>Move</button>
                 <button className="btn-ghost btn-sm text-danger" disabled={busy === r.booking_id} onClick={async () => {
                   const refund = r.status === 'confirmed' ? confirm('Refund them in full? (OK = refund, Cancel = no refund)') : false;
                   if (!confirm(`Cancel ${r.group_name ?? r.renter}'s booking on ${when(r.starts_at, r.ends_at)}? They'll be told by email.`)) return;
@@ -196,6 +244,8 @@ export default function AdminRentals() {
                   try { const x = await cancelRental(r.booking_id, refund); toast(x.refund_cents ? `Cancelled and ${euro(x.refund_cents)} refunded` : 'Cancelled'); list.reload(); }
                   catch (e) { toast(messageFor((e as { code?: string }).code ?? (e as Error).message), 'error'); } finally { setBusy(null); }
                 }}>Cancel</button>
+                </span>
+                {moving === r.booking_id && <MoveBooking r={r} onClose={() => setMoving(null)} onDone={() => { setMoving(null); list.reload(); }} />}
               </li>
             ))}
           </ul>
