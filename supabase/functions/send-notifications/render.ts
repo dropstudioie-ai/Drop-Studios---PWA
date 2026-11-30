@@ -505,12 +505,23 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         url: '/admin/rentals',
       };
     }
-    case 'rental_approved':
+    case 'rental_approved': {
+      const payBy = p.pay_by ? dayTime(p.pay_by) : null;
+      const dates = p.series ? ` (and the other ${Number(p.occurrences) - 1} dates this month)` : '';
       return {
-        subject: `✅ Your studio booking is approved: please pay to confirm`,
-        text: `${hi}\n\nGood news: your request to rent Drop Studios on ${slot(p.starts_at, p.ends_at)}${p.series ? ` (and the other ${Number(p.occurrences) - 1} dates this month)` : ''} is approved.${p.note ? `\n\nA note from the studio: ${p.note}` : ''}\n\nPlease pay within ${p.pay_within_hours} hours to confirm it, otherwise the time is released:\n${site()}/account#rentals\n\nDrop Studios`,
+        subject: `Action needed: pay to secure your studio booking`,
+        text: `${hi}\n\nGood news: your request to rent Drop Studios on ${slot(p.starts_at, p.ends_at)}${dates} is approved.${p.note ? `\n\nA note from the studio: ${p.note}` : ''}\n\n⚠️ Your booking is NOT confirmed yet. One more step: pay to secure it.\n\n${p.total_cents ? `Total: ${eur(p.total_cents)}\n` : ''}Pay ${payBy ? `by ${payBy}` : `within ${p.pay_within_hours} hours`}, or the time is released for others:\n${site()}/account#rentals\n\nTap the link, then "Pay" (card, Apple Pay or Google Pay). You’ll get a confirmation email with your invoice as soon as it’s paid.\n\nDrop Studios`,
         url: '/account#rentals',
       };
+    }
+    case 'rental_pay_reminder': {
+      const dates = Number(p.occurrences) > 1 ? ` (and the other ${Number(p.occurrences) - 1} dates)` : '';
+      return {
+        subject: `⏰ Reminder: your studio booking will be released at ${new Intl.DateTimeFormat('en-IE', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(String(p.pay_by)))}`,
+        text: `${hi}\n\nYour approved booking for ${slot(p.starts_at, p.ends_at)}${dates} isn’t paid yet, so it’s not confirmed.\n\nPay by ${dayTime(p.pay_by)} to keep it. After that, the time is released for others:\n${site()}/account#rentals\n\n${p.total_cents ? `Total: ${eur(p.total_cents)}\n\n` : ''}If you no longer need it, no need to do anything.\n\nDrop Studios`,
+        url: '/account#rentals',
+      };
+    }
     case 'rental_declined':
       return {
         subject: `About your studio booking request`,
