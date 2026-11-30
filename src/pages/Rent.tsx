@@ -4,7 +4,7 @@ import { useAsync } from '../lib/useAsync';
 import { HALF_HOURS, REASON_LABEL, rentals, toMinutes, type RentalQuote } from '../lib/rentals';
 import { checkout } from '../lib/payments';
 import { formatPrice } from '../domain/money';
-import { addDaysToKey, localDateKey, zonedTime } from '../domain/time';
+import { addDaysToKey, diffDays, formatKey, isoWeekday, localDateKey, zonedTime } from '../domain/time';
 import { messageFor } from '../domain/messages';
 import { Field, Notice, Spinner } from '../components/ui';
 import { useAuth } from '../auth/AuthProvider';
@@ -66,7 +66,10 @@ export default function Rent() {
   }
 
   const s = settings.data;
-  const next14 = Array.from({ length: 14 }, (_, i) => addDaysToKey(today, i));
+  // This month and next are shown in full; anything later is picked with "Need a date further ahead?".
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const shownMonths = [thisMonth, addMonths(thisMonth, 1)];
+  const laterFrom = addMonths(thisMonth, 2);
   const openFrom = s?.open_from_min ?? 420, openTo = s?.open_to_min ?? 1440;
   const openTimes = HALF_HOURS.filter((h) => toMinutes(h) >= openFrom && toMinutes(h) + 60 <= openTo);
   // A start time is taken when the chosen length from it would overlap a class or another booking.
@@ -147,22 +150,15 @@ export default function Rent() {
                 <h2 className="text-3xl font-black">Book the studio</h2>
 
                 <Step n={1} title="Pick a day" tone="bg-brand-600">
-                  <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-                    {next14.map((k) => {
-                      const d = new Date(`${k}T12:00:00Z`);
-                      const on = k === day;
-                      return (
-                        <button key={k} type="button" onClick={() => setDay(k)}
-                          className={`flex w-16 shrink-0 flex-col items-center rounded-2xl border-2 py-2 transition ${on ? 'border-brand-600 bg-brand-600 text-white shadow-lg shadow-brand-600/30' : 'border-line bg-white hover:border-brand-400'}`}>
-                          <span className="text-[11px] font-bold uppercase">{new Intl.DateTimeFormat('en-IE', { weekday: 'short', timeZone: 'UTC' }).format(d)}</span>
-                          <span className="font-display text-2xl font-black">{d.getUTCDate()}</span>
-                          <span className="text-[11px]">{new Intl.DateTimeFormat('en-IE', { month: 'short', timeZone: 'UTC' }).format(d)}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    {shownMonths.map((m) => <MonthGrid key={m} month={m} today={today} day={day} onPick={setDay} />)}
                   </div>
-                  <label className="mt-3 flex items-center gap-2 text-sm text-ink-soft">Another date:
-                    <input className="input max-w-48" type="date" min={today} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
+                  <div className="mt-4 rounded-2xl bg-brand-50 p-3">
+                    <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">📅 Need a date further ahead?
+                      <input className="input max-w-48" type="date" min={laterFrom} value={day >= laterFrom ? day : ''} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
+                    <p className="mt-1 text-xs text-ink-soft">Pick any future date and send a request. More than 12 weeks ahead, we confirm before you pay.</p>
+                    {day >= laterFrom && <p className="mt-2 chip bg-brand-600 text-white">Selected: {formatKey(day, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</p>}
+                  </div>
                 </Step>
 
                 <Step n={2} title="How long?" tone="bg-accent-500">
@@ -284,6 +280,37 @@ export default function Rent() {
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** First day of the month `n` months after the 'YYYY-MM-01' key. */
+function addMonths(monthKey: string, n: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
+}
+
+/** A full month calendar (Monday first). Past days can't be picked. */
+function MonthGrid({ month, today, day, onPick }: { month: string; today: string; day: string; onPick: (k: string) => void }) {
+  const lead = isoWeekday(month) - 1;
+  const days = Array.from({ length: diffDays(month, addMonths(month, 1)) }, (_, i) => addDaysToKey(month, i));
+  return (
+    <div>
+      <p className="mb-2 font-display text-lg font-black">{formatKey(month, { month: 'long', year: 'numeric' })}</p>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => <span key={i} className="pb-1 text-[11px] font-bold uppercase text-muted">{w}</span>)}
+        {Array.from({ length: lead }, (_, i) => <span key={`pad${i}`} />)}
+        {days.map((k) => {
+          const past = k < today, on = k === day, isToday = k === today;
+          return (
+            <button key={k} type="button" disabled={past} onClick={() => onPick(k)} aria-pressed={on}
+              aria-label={formatKey(k, { weekday: 'long', day: 'numeric', month: 'long' })}
+              className={`aspect-square rounded-xl text-sm font-bold transition ${on ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30' : past ? 'cursor-not-allowed text-muted opacity-40' : `bg-white hover:bg-brand-50 ${isToday ? 'border-2 border-brand-400' : 'border border-line'}`}`}>
+              {Number(k.slice(8))}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
