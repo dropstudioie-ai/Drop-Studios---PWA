@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { live } from './preview';
 
 // 'live' = real payments through Square. Anything other than 'test' counts as live.
 export type PaymentsMode = 'live' | 'test';
@@ -37,6 +38,7 @@ export const completeTestCheckout = (req: CheckoutRequest) =>
 
 /** Starts payment for either kind of checkout and returns where to go next. */
 export async function checkout(req: CheckoutRequest): Promise<({ redirect: string } | { navigate: string }) & { superseded?: Superseded[] }> {
+  live();   // nothing is paid while an admin previews the member view
   if (paymentsMode === 'test') {
     const res = await completeTestCheckout(req);
     return { navigate: `/checkout/success?payment_id=${res.payment_id}` };

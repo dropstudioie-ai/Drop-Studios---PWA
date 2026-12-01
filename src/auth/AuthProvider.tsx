@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../api/types';
+import { previewMode, setPreviewMode, type PreviewMode } from '../lib/preview';
 
 interface AuthState {
   session: Session | null;
@@ -11,6 +12,11 @@ interface AuthState {
   isStaff: boolean;
   /** Full admins see money (revenue, payments, refunds); managers don't. */
   canViewFinance: boolean;
+  /** Admin previewing the app as a member or a logged-out visitor. */
+  preview: PreviewMode;
+  setPreview: (m: PreviewMode) => void;
+  /** The real role, even while previewing. */
+  realAdmin: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -21,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [preview, setPreviewState] = useState<PreviewMode>(previewMode());
 
   const loadProfile = useCallback(async (userId: string | undefined) => {
     if (!userId) {
@@ -50,19 +57,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [loadProfile]);
 
+  const realAdmin = profile?.role === 'admin';
+  const pv: PreviewMode = realAdmin ? preview : null;
   const value = useMemo<AuthState>(() => ({
-    session,
-    profile,
+    session: pv === 'visitor' ? null : session,
+    profile: pv === 'visitor' ? null : pv === 'member' && profile ? { ...profile, role: 'customer' } : profile,
     loading,
-    isAdmin: profile?.role === 'admin',
-    isStaff: profile?.role === 'admin' || profile?.role === 'instructor',
-    canViewFinance: profile?.role === 'admin' && profile?.finance_access !== false,
+    isAdmin: !pv && profile?.role === 'admin',
+    isStaff: !pv && (profile?.role === 'admin' || profile?.role === 'instructor'),
+    canViewFinance: !pv && profile?.role === 'admin' && profile?.finance_access !== false,
+    preview: pv,
+    realAdmin,
+    setPreview: (m: PreviewMode) => { setPreviewMode(m); setPreviewState(m); },
     refreshProfile: () => loadProfile(session?.user.id),
     signOut: async () => {
+      setPreviewMode(null); setPreviewState(null);
       await supabase.auth.signOut();
       setProfile(null);
     },
-  }), [session, profile, loading, loadProfile]);
+  }), [session, profile, loading, loadProfile, pv, realAdmin]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
