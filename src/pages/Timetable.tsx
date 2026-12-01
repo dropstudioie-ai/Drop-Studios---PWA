@@ -13,7 +13,7 @@ import { classImage } from '../config/classImages';
 import { StudioPhoto } from '../components/StudioPhoto';
 
 export default function Timetable() {
-  const { session: authSession } = useAuth();
+  const { session: authSession, isStaff } = useAuth();
   const [params, setParams] = useSearchParams();
   const todayKey = localDateKey(new Date());
   const thisWeek = weekStartKey(todayKey);
@@ -60,7 +60,8 @@ export default function Timetable() {
     setParams(next, { replace: true });
   }, [linked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtered = (sessions.data ?? []).filter((s) => !styleFilter || s.style?.slug === styleFilter);
+  // Cancelled classes are only shown to staff: members and visitors just don't see them (booked members are told by email).
+  const filtered = (sessions.data ?? []).filter((s) => (isStaff || s.status !== 'cancelled') && (!styleFilter || s.style?.slug === styleFilter));
   const byDay = new Map<string, ClassSession[]>(days.map((d) => [d, []]));
   for (const s of filtered) byDay.get(localDateKey(new Date(s.starts_at)))?.push(s);
 
