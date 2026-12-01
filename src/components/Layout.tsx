@@ -1,4 +1,5 @@
 import { NavLink, Link, Outlet } from 'react-router-dom';
+import { PreviewBanner } from './PreviewBanner';
 import { useAuth } from '../auth/AuthProvider';
 import { Logo } from './Logo';
 import { CalendarIcon, HomeIcon, ShieldIcon, SparkleIcon, TicketIcon, UserIcon, UsersIcon } from './icons';
@@ -30,6 +31,7 @@ export function Layout() {
   const installed = isStandalone();
   return (
     <div className="flex min-h-dvh flex-col" data-staff-theme={isStaff ? staffTheme(isAdmin) : undefined} data-black={isAdmin && ADMIN_THEME === 'black' ? '' : undefined}>
+      <PreviewBanner />
       <UpdatePrompt />
       {!isStaff && <OutOfClassesPrompt />}
       <NotificationsPrompt />

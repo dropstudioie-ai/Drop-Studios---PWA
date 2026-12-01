@@ -1,4 +1,5 @@
 import type { Subscription } from '../domain/subscription';
+import { live } from '../lib/preview';
 import { supabase, AppError, errorCode } from '../lib/supabase';
 import { messageFor } from '../domain/messages';
 import type {
@@ -73,11 +74,11 @@ export const api = {
   myUpcoming: async () => unwrap(await supabase.rpc('my_upcoming_bookings')) as UpcomingBooking[],
   /** Book for me and friends (1 class credit each). */
   bookWithGuests: async (sessionId: string, membershipId: string | null, names: string[]) =>
-    unwrap(await supabase.rpc('book_class_with_guests', { p_session_id: sessionId, p_membership_id: membershipId, p_guest_names: names })) as { booking_id: string; classes_remaining: number },
+    unwrap(await live().rpc('book_class_with_guests', { p_session_id: sessionId, p_membership_id: membershipId, p_guest_names: names })) as { booking_id: string; classes_remaining: number },
   addGuests: async (bookingId: string, names: string[]) =>
-    unwrap(await supabase.rpc('add_guests', { p_booking_id: bookingId, p_guest_names: names })) as { classes_remaining: number },
+    unwrap(await live().rpc('add_guests', { p_booking_id: bookingId, p_guest_names: names })) as { classes_remaining: number },
   cancelGuest: async (guestId: string) =>
-    unwrap(await supabase.rpc('cancel_guest', { p_guest_id: guestId })) as { class_restored: boolean; late: boolean },
+    unwrap(await live().rpc('cancel_guest', { p_guest_id: guestId })) as { class_restored: boolean; late: boolean },
 
   myBookingsBetween: async (fromIso: string, toIso: string) =>
     unwrap(
@@ -120,12 +121,12 @@ export const api = {
     unwrap(await supabase.rpc('booking_options', { p_session_id: sessionId })) as BookingOptions,
 
   book: async (sessionId: string, membershipId?: string | null) =>
-    unwrap(await supabase.rpc('book_class', { p_session_id: sessionId, p_membership_id: membershipId ?? null })) as {
+    unwrap(await live().rpc('book_class', { p_session_id: sessionId, p_membership_id: membershipId ?? null })) as {
       booking_id: string; membership_id: string; classes_remaining: number;
     },
 
   cancel: async (bookingId: string) =>
-    unwrap(await supabase.rpc('cancel_booking', { p_booking_id: bookingId })) as {
+    unwrap(await live().rpc('cancel_booking', { p_booking_id: bookingId })) as {
       status: string; class_restored: boolean; late: boolean;
     },
 

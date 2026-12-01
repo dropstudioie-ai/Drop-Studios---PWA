@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { live } from './preview';
 import { unwrap } from '../api';
 
 export type RentalStatus = 'pending_approval' | 'awaiting_payment' | 'held' | 'confirmed' | 'cancelled' | 'declined' | 'expired' | 'released';
@@ -27,7 +28,7 @@ export const rentals = {
   busy: async (from: Date, to: Date) => unwrap(await supabase.rpc('rental_busy', { p_from: from.toISOString(), p_to: to.toISOString() })) as Busy[],
   quote: async (start: Date, end: Date, party: boolean, djMinutes = 0, marketingWeeks = 0) => unwrap(await supabase.rpc('rental_quote', { p_start: start.toISOString(), p_end: end.toISOString(), p_party: party, p_dj_minutes: djMinutes, p_marketing_weeks: marketingWeeks })) as RentalQuote,
   request: async (o: { start: Date; end: Date; party: boolean; purpose: string; group: string; people: number | null; recurring: boolean; djMinutes: number; marketingWeeks: number }) =>
-    unwrap(await supabase.rpc('request_rental', { p_start: o.start.toISOString(), p_end: o.end.toISOString(), p_party: o.party, p_purpose: o.purpose || null,
+    unwrap(await live().rpc('request_rental', { p_start: o.start.toISOString(), p_end: o.end.toISOString(), p_party: o.party, p_purpose: o.purpose || null,
       p_group_name: o.group || null, p_people: o.people, p_recurring: o.recurring, p_accept_rules: true, p_dj_minutes: o.djMinutes, p_marketing_weeks: o.marketingWeeks })) as { booking_ids: string[]; needs_approval: boolean; reasons: string[]; total_cents: number; series_id: string | null },
   mine: async (userId: string) => unwrap(await supabase.from('rental_bookings').select('*').eq('user_id', userId).order('starts_at')) as RentalBooking[],
   reschedule: async (id: string, start: Date) => unwrap(await supabase.rpc('reschedule_rental', { p_booking_id: id, p_new_start: start.toISOString() })),

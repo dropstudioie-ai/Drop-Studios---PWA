@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthProvider';
 
 const TABS = [
   ['', 'Overview'],
@@ -19,9 +20,18 @@ const TABS = [
 ] as const;
 
 export default function AdminLayout() {
+  const { setPreview } = useAuth();
+  const navigate = useNavigate();
+  const view = (m: 'member' | 'visitor') => { setPreview(m); navigate('/'); };
   return (
     <div className="container-page py-6">
-      <h1 className="text-2xl font-black">Studio admin</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-black">Studio admin</h1>
+        <span className="flex gap-2">
+          <button className="btn-outline btn-sm" onClick={() => view('member')}>👀 Members view</button>
+          <button className="btn-outline btn-sm" onClick={() => view('visitor')}>👀 Non-members view</button>
+        </span>
+      </div>
       <nav className="-mx-4 mt-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" aria-label="Admin sections">
         {TABS.map(([path, label]) => (
           <NavLink key={path} to={`/admin${path ? `/${path}` : ''}`} end={path === ''}

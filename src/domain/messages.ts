@@ -113,6 +113,7 @@ const MESSAGES: Record<string, string> = {
   not_enough_spots_for_friend: 'There aren’t enough spots left in this class for you and your friends. Try fewer friends or another class.',
   not_enough_credits_for_friends: 'You don’t have enough classes left on your pack for all your friends (1 class each).',
   friends_need_class_credits: 'Friends use classes from a class pack. This booking can’t bring friends.',
+  preview_mode: 'You’re previewing the app as a member or visitor, so nothing is booked, cancelled or paid. Tap “Back to admin” at the top to leave the preview.',
   guest_not_found: 'That friend isn’t on your booking any more.',
   time_off_in_past: 'Choose dates from today onwards.',
   time_off_too_long: 'Requests can cover up to 3 months. Please send separate requests for longer breaks.',
