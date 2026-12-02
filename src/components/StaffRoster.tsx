@@ -64,6 +64,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
     }
   }
 
+  const friendsCount = r?.bookings.reduce((n, b) => n + (b.guests?.length ?? b.guest_count ?? 0), 0) ?? 0;
   const birthdays = r?.bookings.filter((b) => b.is_birthday) ?? [];
   const newcomers = r?.bookings.filter((b) => b.is_new) ?? [];
 
@@ -77,7 +78,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-canvas p-4">
             <div>
               <p className="font-semibold">{fmt.weekdayLong(r.starts_at)} · {fmt.time(r.starts_at)}–{fmt.time(r.ends_at)}</p>
-              <p className="text-sm text-ink-soft">{r.booked_count} of {r.capacity} booked{r.status === 'cancelled' ? ' · cancelled' : ''}</p>
+              <p className="text-sm text-ink-soft">{r.booked_count} of {r.capacity} booked{friendsCount > 0 ? ` (${r.booked_count - friendsCount} + ${friendsCount} friend${friendsCount === 1 ? '' : 's'})` : ''}{r.status === 'cancelled' ? ' · cancelled' : ''}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {birthdays.length > 0 && <span className="chip bg-accent-100 text-ink">🎂 {birthdays.length} birthday{birthdays.length > 1 ? 's' : ''}</span>}
@@ -136,7 +137,19 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
                   </div>
                 )}
               </li>
-            ))}
+            )).flatMap((row, i) => {
+              const b = r.bookings[i];
+              const friends = b.guests ?? (b.guest_name ? b.guest_name.split(', ').map((name) => ({ name, credit: false })) : []);
+              return [row, ...friends.map((f, j) => (
+                <li key={`${b.booking_id}-f${j}`} className="flex items-center gap-3 py-2 pl-6">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500 font-black text-ink">+1</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{f.name}</p>
+                    <p className="text-xs text-muted">Friend of {b.full_name} · {f.credit ? `a class from ${b.full_name.split(' ')[0]}’s pack` : 'free friend offer'}{b.status === 'attended' ? ' · arrived with them ✅' : ''}</p>
+                  </div>
+                </li>
+              ))];
+            })}
           </ul>
 
           {r.status === 'scheduled' && new Date(r.ends_at) > new Date() && (
@@ -288,6 +301,7 @@ function CheckInScreen({ sessionId, title, onClose }: { sessionId: string; title
         <div className={`mt-4 w-full max-w-md rounded-2xl p-4 text-center ${shout.is_birthday ? 'bg-accent-500 text-ink' : shout.is_new ? 'bg-brand-600' : 'bg-success'}`}>
           <p className="text-2xl font-black">{shout.is_birthday ? '🎂 ' : shout.is_new ? '✨ ' : '✅ '}{shout.full_name}</p>
           <p className="font-semibold">{shout.is_birthday ? `It’s their birthday${shout.turning ? ` (${shout.turning})` : ''}! Sing it! 🎉` : shout.is_new ? 'FIRST CLASS: say hi and make them welcome!' : 'Checked in'}</p>
+          {(shout.guests?.length ?? 0) > 0 && <p className="mt-2 rounded-xl bg-white/20 px-3 py-2 text-xl font-black">+{shout.guests!.length} {shout.guests!.length === 1 ? 'friend' : 'friends'}: {shout.guests!.map((g) => g.name).join(', ')}</p>}
         </div>
       )}
       {alarm && (
@@ -307,7 +321,7 @@ function CheckInScreen({ sessionId, title, onClose }: { sessionId: string; title
       <div className="mt-4 w-full max-w-md">
         <p className="text-sm font-semibold text-white/70">Here ({arrived.length})</p>
         <ul className="mt-2 flex flex-wrap gap-2">
-          {arrived.map((b) => <li key={b.booking_id} className="chip bg-white/10 text-white">{b.is_birthday ? '🎂 ' : b.is_new ? '✨ ' : ''}{b.full_name}</li>)}
+          {arrived.map((b) => <li key={b.booking_id} className="chip bg-white/10 text-white">{b.is_birthday ? '🎂 ' : b.is_new ? '✨ ' : ''}{b.full_name}{b.guests?.length ? ` +${b.guests.length}` : ''}</li>)}
         </ul>
       </div>
       <button className="btn mt-6 w-full max-w-md border-2 border-white/30 text-white hover:bg-white/10" onClick={onClose}>← Back to class list</button>
