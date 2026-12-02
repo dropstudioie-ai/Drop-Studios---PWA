@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { formatPrice } from '../domain/money';
 import { addDaysToKey, fmt, formatKey, localDateKey, zonedTime } from '../domain/time';
 import { StaffRoster } from '../components/StaffRoster';
+import { WeekDetails, type WeekDetail } from '../components/WeekDetails';
 import { ErrorNotice, PageSpinner } from '../components/ui';
 import { events } from '../lib/events';
 import { feedback, type FeedbackItem } from '../lib/feedback';
@@ -81,6 +82,7 @@ function ClassRow({ s, onOpen, showInstructor, label }: { s: StaffSession; onOpe
 }
 
 function AdminToday({ todays, onOpen }: { todays: StaffSession[]; onOpen: (id: string) => void }) {
+  const [detail, setDetail] = useState<WeekDetail | null>(null);
   const d = useAsync(async () => unwrap(await supabase.rpc('admin_dashboard')) as Dashboard, []);
   const birthdays = useAsync(async () => {
     const rows = unwrap(await supabase.rpc('admin_instructor_birthdays')) as { instructor_id: string; next_birthday: string | null }[];
@@ -133,11 +135,12 @@ function AdminToday({ todays, onOpen }: { todays: StaffSession[]; onOpen: (id: s
         <section aria-labelledby="week-h">
           <h2 id="week-h" className="text-xl font-black">This week</h2>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {v.revenue_week_cents != null && <Stat label="Revenue" value={formatPrice(v.revenue_week_cents)} hint={`${v.payments_week} payments`} />}
-            <Stat label="New members" value={String(v.new_members_week)} />
-            <Stat label="Monthly members" value={String(v.active_monthly)} />
-            <Stat label="Booked today" value={String(v.bookings_today)} />
+            {v.revenue_week_cents != null && <Stat label="Revenue" value={formatPrice(v.revenue_week_cents)} hint={`${v.payments_week} payments`} onClick={() => setDetail('revenue')} />}
+            <Stat label="New members" value={String(v.new_members_week)} onClick={() => setDetail('new')} />
+            <Stat label="Monthly members" value={String(v.active_monthly)} onClick={() => setDetail('monthly')} />
+            <Stat label="Booked today" value={String(v.bookings_today)} onClick={() => setDetail('today')} />
           </div>
+          {detail && <WeekDetails open={detail} onClose={() => setDetail(null)} />}
         </section>
       )}
 
@@ -163,13 +166,14 @@ function AdminToday({ todays, onOpen }: { todays: StaffSession[]; onOpen: (id: s
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint, onClick }: { label: string; value: string; hint?: string; onClick?: () => void }) {
   return (
-    <div className="card p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-muted">{label}</p>
+    <button type="button" onClick={onClick} className="card p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+      <p className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted">{label}<span aria-hidden="true">›</span></p>
       <p className="mt-1 font-display text-2xl font-black tabular-nums">{value}</p>
       {hint && <p className="text-xs text-muted">{hint}</p>}
-    </div>
+      <p className="mt-1 text-xs font-semibold text-brand-700">See details</p>
+    </button>
   );
 }
 
