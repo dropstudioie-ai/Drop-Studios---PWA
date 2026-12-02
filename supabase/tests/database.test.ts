@@ -1361,6 +1361,7 @@ run('database: plans, booking, allowances, pauses, security', () => {
     expect(home.r[0].friends.map((f) => f.name)).toEqual(['Ana', 'Bia', 'Caio']);
     const [roster] = await as<{ r: { bookings: { guest_name: string; guest_count: number }[] } }>(db, user(admin), `select staff_roster($1) r`, [s]);
     expect(roster.r.bookings[0]).toMatchObject({ guest_name: 'Ana, Bia, Caio', guest_count: 3 });
+    expect((roster.r.bookings[0] as unknown as { guests: { name: string; credit: boolean }[] }).guests).toEqual([{ name: 'Ana', credit: true }, { name: 'Bia', credit: true }, { name: 'Caio', credit: true }]);
     // One friend can't come: credit back (early enough), spot freed. Others can't cancel my friends.
     const other = await createUser(db, 'Stranger');
     await expectError(as(db, user(other), `select cancel_guest($1)`, [home.r[0].friends[0].id]), 'guest_not_found');

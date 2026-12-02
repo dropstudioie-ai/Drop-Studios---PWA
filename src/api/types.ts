@@ -116,6 +116,8 @@ export interface RosterEntry {
   phone?: string | null;
   guest_name?: string | null;
   guest_count?: number;
+  /** Friends this member brings (credit: paid with a class from their pack; otherwise a free friend offer). */
+  guests?: { name: string; credit: boolean }[];
   status: BookingStatus;
   class_restored: boolean;
   booked_at: string;
