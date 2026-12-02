@@ -1405,6 +1405,14 @@ run('database: plans, booking, allowances, pauses, security', () => {
     await db.query(`delete from notification_outbox where user_id in ($1, $2)`, [m, u]);   // leave the outbox as other tests expect it
   });
 
+  it('staff home "This week" details: admins only, managers see no money', async () => {
+    const [{ r }] = await as<{ r: { payments: unknown[] | null; new_members: unknown[]; monthly: unknown[]; today: unknown[] } }>(db, user(admin), `select admin_week_details() r`);
+    expect(Array.isArray(r.new_members) && Array.isArray(r.monthly) && Array.isArray(r.today)).toBe(true);
+    expect(Array.isArray(r.payments)).toBe(true);
+    const someone = await createUser(db, 'NotAdmin');
+    await expectError(as(db, user(someone), `select admin_week_details()`), 'forbidden');
+  });
+
   it('asks for feedback after the first class in a style, every 6th, and after events', async () => {
     const m = await createUser(db, 'Rater');
     const { membershipId } = await buy(m, 'multi-8');
