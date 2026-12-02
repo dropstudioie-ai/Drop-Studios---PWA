@@ -1,4 +1,5 @@
 import { GiftCardVisual } from './Gift';
+import { ComeBackOffer } from '../components/ComeBackOffer';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAsync } from '../lib/useAsync';
@@ -59,6 +60,7 @@ function MemberHome() {
 
       {session && <div className="container-page pt-6"><FeedbackPrompt /></div>}
       {session && <IntroUpgradeCard userId={session.user.id} />}
+      {session && <ComeBackOffer userId={session.user.id} />}
       {session && <MyBookings />}
 
       <section className="container-page py-10 sm:py-12">
