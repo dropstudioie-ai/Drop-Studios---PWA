@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ComeBackOffer } from '../components/ComeBackOffer';
+import { useAuth } from '../auth/AuthProvider';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAsync } from '../lib/useAsync';
 import { feedback, type FeedbackItem, type FeedbackRequest, average } from '../lib/feedback';
@@ -37,6 +39,7 @@ export default function FeedbackPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loved, setLoved] = useState(false);
+  const uid = useAuth().session?.user.id;
   if (loved) {
     return (
       <div className="container-page max-w-lg py-12 text-center">
@@ -45,6 +48,7 @@ export default function FeedbackPage() {
         <p className="mt-2 text-ink-soft">So glad you loved it. Would you tell others on Google? It takes 30 seconds and it’s the biggest help for a small studio like ours.</p>
         <a href={GOOGLE_REVIEW_URL} target="_blank" rel="noreferrer" className="btn-accent mt-6 w-full text-lg">⭐ Review Drop on Google</a>
         <Link to="/timetable" className="btn-ghost mt-2 w-full">Maybe later · book my next class</Link>
+        {uid && <ComeBackOffer userId={uid} compact />}
       </div>
     );
   }

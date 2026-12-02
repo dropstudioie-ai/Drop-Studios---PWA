@@ -282,7 +282,7 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         : 'You\'ve been coming regularly, so';
       return {
         subject: `⭐ How was ${p.title}?`,
-        text: `${hi}\n\nThanks for dancing with us at ${p.title} (${when(p.starts_at)}${p.instructor ? ` with ${p.instructor}` : ''}).\n\n${why} we'd love to know how it went. It takes 20 seconds:\n\n${site()}/feedback/${p.feedback_id}\n\nYour instructor sees your rating and comment, but not your name.\n\nDrop Studios`,
+        text: `${hi}\n\nThanks for dancing with us at ${p.title} (${when(p.starts_at)}${p.instructor ? ` with ${p.instructor}` : ''}).\n\n${why} we'd love to know how it went. It takes 20 seconds:\n\n${site()}/feedback/${p.feedback_id}\n\nYour instructor sees your rating and comment, but not your name.\n\nWant to come back? Book your next class here:\n${site()}/timetable\n\nDrop Studios`,
         url: `/feedback/${p.feedback_id}`,
       };
     }
