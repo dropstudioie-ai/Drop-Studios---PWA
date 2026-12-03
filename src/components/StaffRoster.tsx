@@ -259,6 +259,8 @@ function CheckInScreen({ sessionId, title, onClose }: { sessionId: string; title
   const [alerts, setAlerts] = useState<CheckInAlert[]>([]);
   const [alarm, setAlarm] = useState<CheckInAlert | null>(null);
   const [arrived, setArrived] = useState<RosterEntry[]>([]);
+  const [waiting, setWaiting] = useState<RosterEntry[]>([]);
+  const toast = useToast();
   const [shout, setShout] = useState<RosterEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -273,7 +275,25 @@ function CheckInScreen({ sessionId, title, onClose }: { sessionId: string; title
       } catch (e) { if (live) { setError((e as Error).message); timer = setTimeout(refresh, 5000); } }
     };
     void refresh();
-    return () => { live = false; clearTimeout(timer); };
+    // Keep the screen awake while the code is showing, and get a fresh code the moment it comes back on
+    // (a dimmed or locked phone otherwise keeps showing an old code that no longer scans).
+    let lock: { release: () => Promise<void> } | null = null;
+    const wake = async () => {
+      try { lock = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* not supported or denied */ }
+    };
+    void wake();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      clearTimeout(timer); setImg(null); void refresh(); void wake();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      live = false; clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      void lock?.release().catch(() => undefined);
+    };
   }, [sessionId]);
   useEffect(() => { const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000); return () => clearInterval(t); }, []);
   // Scans that didn't go through: shown in red until that person is checked in.
@@ -301,6 +321,7 @@ function CheckInScreen({ sessionId, title, onClose }: { sessionId: string; title
         if (seen) { const fresh = here.find((b) => !seen!.has(b.booking_id)); if (fresh) { setShout(fresh); setTimeout(() => setShout((x) => (x === fresh ? null : x)), 6000); } }
         seen = new Set(here.map((b) => b.booking_id));
         setArrived(here);
+        setWaiting(r.bookings.filter((b) => b.status === 'booked'));
       } catch { /* keep showing the code */ }
     };
     void poll();
@@ -339,10 +360,32 @@ function CheckInScreen({ sessionId, title, onClose }: { sessionId: string; title
           </ul>
         </div>
       )}
-      <div className="mt-4 w-full max-w-md">
-        <p className="text-sm font-semibold text-white/70">Here ({arrived.length})</p>
+      <div className="mt-4 grid w-full max-w-md grid-cols-2 gap-2 text-center">
+        <div className="rounded-2xl bg-success/25 p-2"><p className="text-3xl font-black">{arrived.length}</p><p className="text-xs font-semibold">✅ Checked in</p></div>
+        <div className="rounded-2xl bg-accent-500/25 p-2"><p className="text-3xl font-black">{waiting.length}</p><p className="text-xs font-semibold">⏳ Not checked in yet</p></div>
+      </div>
+      {waiting.length > 0 && (
+        <div className="mt-3 w-full max-w-md rounded-2xl border-2 border-accent-500/60 p-3">
+          <p className="text-sm font-bold">⏳ Not checked in yet ({waiting.length})</p>
+          <p className="text-xs text-white/60">Tap a name to check them in by hand.</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {waiting.map((b) => (
+              <li key={b.booking_id}>
+                <button className="chip border border-accent-500/70 bg-transparent text-white" onClick={async () => {
+                  if (!confirm(`Check in ${b.full_name}?`)) return;
+                  try { await api.setAttendance(b.booking_id, 'attended'); setWaiting((w) => w.filter((x) => x.booking_id !== b.booking_id)); setArrived((a) => [...a, { ...b, status: 'attended' }]); }
+                  catch (e) { toast((e as Error).message, 'error'); }
+                }}>{b.full_name}{b.guests?.length ? ` +${b.guests.length}` : ''}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="mt-3 w-full max-w-md rounded-2xl border-2 border-success/70 bg-success/15 p-3">
+        <p className="text-sm font-bold">✅ Checked in ({arrived.length})</p>
         <ul className="mt-2 flex flex-wrap gap-2">
-          {arrived.map((b) => <li key={b.booking_id} className="chip bg-white/10 text-white">{b.is_birthday ? '🎂 ' : b.is_new ? '✨ ' : ''}{b.full_name}{b.guests?.length ? ` +${b.guests.length}` : ''}</li>)}
+          {arrived.length === 0 && <li className="text-xs text-white/60">Nobody yet.</li>}
+          {arrived.map((b) => <li key={b.booking_id} className="chip bg-success text-white">✓ {b.is_birthday ? '🎂 ' : b.is_new ? '✨ ' : ''}{b.full_name}{b.guests?.length ? ` +${b.guests.length}` : ''}</li>)}
         </ul>
       </div>
       <button className="btn mt-6 w-full max-w-md border-2 border-white/30 text-white hover:bg-white/10" onClick={onClose}>← Back to class list</button>
