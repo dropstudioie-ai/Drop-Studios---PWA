@@ -2809,4 +2809,24 @@ run('database: plans, booking, allowances, pauses, security', () => {
       expect(await as(db, user(mem), `select * from admin_preview_members(null)`)).toEqual([]);
     });
   });
+  describe('rental refunds wait for the owner', () => {
+    it('lists a renter-cancelled refund for finance admins only and lets it be retried after a failure', async () => {
+      const renter = await createUser(db, 'RefundRenter');
+      const pay = (await db.query(`insert into payments (user_id, amount_cents, currency, provider, is_test, idempotency_key, kind, status, completed_at, plan_snapshot)
+        values ($1, 5000, 'EUR', 'dev_test', true, $2, 'rental', 'succeeded', now(), '{}'::jsonb) returning id`, [renter, randomUUID()])).rows[0].id;
+      const b = (await db.query(`insert into rental_bookings (user_id, starts_at, ends_at, status, payment_id, rent_cents, total_cents, refund_cents, refund_status, cancelled_at)
+        values ($1, now() + interval '200 days', now() + interval '200 days 1 hour', 'cancelled', $2, 5000, 5000, 5000, 'pending', now()) returning id`, [renter, pay])).rows[0].id;
+      const rows = await as<{ booking_id: string }>(db, user(admin), `select * from admin_pending_rental_refunds()`);
+      expect(rows.map((r) => r.booking_id)).toContain(b);
+      const [{ r }] = await as<{ r: { rental_refunds: number } }>(db, user(admin), `select admin_approvals() r`);
+      expect(r.rental_refunds).toBeGreaterThan(0);
+      const [{ info }] = await as<{ info: { amount_cents: number } }>(db, user(admin), `select admin_rental_refund_info($1) info`, [b]);
+      expect(info.amount_cents).toBe(5000);
+      await expectError(as(db, user(renter), `select admin_rental_refund_info($1)`, [b]), 'forbidden');
+      await as(db, service, `select record_rental_refund($1, false)`, [b]);
+      await as(db, service, `select record_rental_refund($1, true)`, [b]);
+      expect((await db.query(`select refund_status from rental_bookings where id = $1`, [b])).rows[0].refund_status).toBe('refunded');
+      await expectError(as(db, user(admin), `select admin_rental_refund_info($1)`, [b]), 'nothing_to_refund');
+    });
+  });
 });

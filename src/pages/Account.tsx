@@ -258,7 +258,7 @@ function StudioBookings({ uid }: { uid: string }) {
             <li key={b.id} className="p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span><span className="font-semibold">{dayLabel(b.starts_at)}, {hm(b.starts_at)}–{hm(b.ends_at)}</span>{b.is_party && ' 🎉'}{b.group_name && <span className="text-muted"> · {b.group_name}</span>}
-                  <span className={`block text-xs ${b.status === 'confirmed' ? 'text-success' : 'text-muted'}`}>{lapsed(b) ? 'Approved: time to pay has passed, pay now if still free' : STATUS_LABEL[b.status]}{b.refund_cents ? ` · refund ${formatPrice(b.refund_cents, 'EUR')} ${b.refund_status === 'refunded' ? 'sent' : b.refund_status === 'failed' ? 'failed (we’ll sort it)' : 'on its way'}` : ''}</span></span>
+                  <span className={`block text-xs ${b.status === 'confirmed' ? 'text-success' : 'text-muted'}`}>{lapsed(b) ? 'Approved: time to pay has passed, pay now if still free' : STATUS_LABEL[b.status]}{b.refund_cents ? ` · refund ${formatPrice(b.refund_cents, 'EUR')} ${b.refund_status === 'refunded' ? 'sent' : b.refund_status === 'failed' ? 'being processed' : 'being processed, we’ll email you when it’s sent'}` : ''}</span></span>
                 {b.status !== 'cancelled' && hoursLeft > 0 && (
                   <span className="flex gap-2">
                     {hoursLeft >= 24 && b.status !== 'pending_approval' && <button className="btn-ghost btn-sm" onClick={() => { setMoving(b); setDay(localDateKey(new Date(b.starts_at))); setTime(hm(b.starts_at)); }}>Move</button>}
@@ -266,7 +266,7 @@ function StudioBookings({ uid }: { uid: string }) {
                       const refund = b.status === 'confirmed' && hoursLeft >= 24 * 7;
                       if (!confirm(b.status !== 'confirmed' ? 'Cancel this booking?' : refund ? `Cancel and get a full refund of ${formatPrice(b.total_cents, 'EUR')}?` : 'Cancel this booking? It’s less than 7 days away, so it can’t be refunded.')) return;
                       setBusy(b.id);
-                      try { const r = await cancelRental(b.id); toast(r.refund_cents ? `Cancelled. ${formatPrice(r.refund_cents, 'EUR')} is being refunded to your card.` : 'Booking cancelled.'); list.reload(); }
+                      try { const r = await cancelRental(b.id); toast(r.refund_cents ? `Cancelled. ${formatPrice(r.refund_cents, 'EUR')} will be refunded to your card; we’ll email you when it’s sent.` : 'Booking cancelled.'); list.reload(); }
                       catch (e) { toast(messageFor((e as { code?: string }).code ?? (e as Error).message), 'error'); } finally { setBusy(null); }
                     }}>Cancel</button>
                   </span>

@@ -7,7 +7,7 @@ import { formatKey } from '../domain/time';
 
 interface Approvals {
   workshops: number; time_off: number; rentals: number; rental_blocks: number; rental_blocks_by: string | null;
-  dm_drafts: number; comment_drafts: number; questions: number; payments_to_review: number; refunds: number; refund_requests?: number; held_moves?: number; cancel_requests?: number;
+  dm_drafts: number; comment_drafts: number; questions: number; payments_to_review: number; refunds: number; rental_refunds?: number; refund_requests?: number; held_moves?: number; cancel_requests?: number;
 }
 const SEEN = 'drop.approvals.seen';
 const QUIET = ['/checkin', '/checkout'];
@@ -47,6 +47,7 @@ export function AdminApprovalsPrompt() {
     { n: a.held_moves ?? 0, emoji: '⏸', one: 'old-app member waiting for your OK (manually added credits)', many: 'old-app members waiting for your OK (manually added credits)', to: '/admin#held' },
     { n: a.refund_requests ?? 0, emoji: '💶', one: 'Drop In refund request to approve', many: 'Drop In refund requests to approve', to: '/admin#refunds' },
     { n: a.refunds, emoji: '↩️', one: 'refund to send', many: 'refunds to send', to: '/admin#refunds' },
+    { n: a.rental_refunds ?? 0, emoji: '↩️', one: 'studio rental refund to send', many: 'studio rental refunds to send', to: '/admin#rental-refunds' },
   ].filter((i) => i.n > 0);
   if (!items.length) return null;
   const total = items.reduce((s, i) => s + i.n, 0);

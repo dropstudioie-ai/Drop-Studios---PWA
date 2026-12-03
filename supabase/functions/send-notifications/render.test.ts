@@ -231,7 +231,7 @@ Deno.test('studio rental emails', () => {
   assertStringIncludes(req.text, 'first-time renter');
   assertStringIncludes(req.text, '€720.00');
   assertStringIncludes(render({ kind: 'rental_owner_reminder', full_name: null, payload: { ...base, when: 'in 2 hours' } })!.subject, 'in 2 hours');
-  assertStringIncludes(render({ kind: 'rental_cancelled', full_name: null, payload: { ...base, refund_cents: 18000 } })!.text, 'refunding €180.00');
+  assertStringIncludes(render({ kind: 'rental_cancelled', full_name: null, payload: { ...base, refund_cents: 18000 } })!.text, 'refund of €180.00');
   const rep = render({ kind: 'rental_report', full_name: null, payload: { kind: 'weekly', upcoming: [{ ...base, who: 'Zouk team', party: false, status: 'confirmed' }], past_hours: 6, past_revenue_cents: 27000, new_requests: 2, pending_approval: 1, unpaid_next_month: 0 } })!;
   assertStringIncludes(rep.subject, 'Weekly studio rental report: 1 booked');
   assertStringIncludes(rep.text, '6.0 hours rented, €270.00 received');

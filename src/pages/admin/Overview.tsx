@@ -87,6 +87,7 @@ function SalesOverview() {
           <PaymentsToReview />
           <UnfinishedCheckouts />
           <CancelledPaidClasses />
+          <PendingRentalRefunds />
           {d.test_payments_excluded > 0 && <div className="mb-4"><Notice tone="test">{d.test_payments_excluded} TEST payment(s) in this period are excluded from all revenue figures.</Notice></div>}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Revenue" value={formatPrice(d.revenue_cents, 'EUR', { forceDecimals: true })}
@@ -183,6 +184,39 @@ function CancelledPaidClasses() {
                 await ticketChoices.refundSent(c.id);
               }, 'Refund sent to Square and member told')}>Refund {formatPrice(c.amount_cents, 'EUR')} now</button>
             ) : <span className="chip bg-white text-muted">Pending</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+interface RentalRefund { booking_id: string; renter: string; starts_at: string; ends_at: string; refund_cents: number; refund_status: 'pending' | 'failed'; cancelled_at: string }
+
+/** Cancelled studio rentals with a refund due: nothing is refunded until the owner presses Refund now. */
+function PendingRentalRefunds() {
+  const toast = useToast();
+  const list = useAsync(async () => unwrap(await supabase.rpc('admin_pending_rental_refunds')) as RentalRefund[], []);
+  const rows = list.data ?? [];
+  const focus = useFocus('rental-refunds', rows.length > 0);
+  if (!rows.length) return null;
+  const send = async (r: RentalRefund) => {
+    if (!confirm(`Refund ${formatPrice(r.refund_cents, 'EUR')} to ${r.renter}'s card now?`)) return;
+    try {
+      const { error } = await supabase.functions.invoke('admin-refund', { body: { rental_booking_id: r.booking_id } });
+      if (error) throw error;
+      toast('Refund sent to Square and renter told'); list.reload();
+    } catch (e) { toast((e as Error).message || 'Refund failed', 'error'); list.reload(); }
+  };
+  return (
+    <div id="rental-refunds" className={`mb-6 ${focus} rounded-2xl border-2 border-accent-500 bg-accent-50 p-4`}>
+      <p className="font-bold">Studio rental refunds</p>
+      <ul className="mt-2 divide-y divide-accent-500/30 text-sm">
+        {rows.map((r) => (
+          <li key={r.booking_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span><span className="font-semibold">{r.renter}</span> · {fmt.dateTime(r.starts_at)} · {formatPrice(r.refund_cents, 'EUR')}
+              <span className="block text-xs text-muted">{r.refund_status === 'failed' ? 'The last attempt failed. Try again, or refund it in Square.' : `Cancelled ${fmt.date(r.cancelled_at)}, 7+ days before. Not refunded yet: it only goes out when you press Refund now.`}</span></span>
+            <button className="btn-primary btn-sm" onClick={() => void send(r)}>Refund {formatPrice(r.refund_cents, 'EUR')} now</button>
           </li>
         ))}
       </ul>
