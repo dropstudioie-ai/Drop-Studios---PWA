@@ -67,6 +67,9 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
   const friendsCount = r?.bookings.reduce((n, b) => n + (b.guests?.length ?? b.guest_count ?? 0), 0) ?? 0;
   const birthdays = r?.bookings.filter((b) => b.is_birthday) ?? [];
   const newcomers = r?.bookings.filter((b) => b.is_new) ?? [];
+  const here = r?.bookings.filter((b) => b.status === 'attended') ?? [];
+  const noShows = r?.bookings.filter((b) => b.status === 'no_show') ?? [];
+  const waiting = r?.bookings.filter((b) => b.status === 'booked' || b.status === 'pending_payment') ?? [];
 
   return (
     <Sheet open onClose={onClose} title={r?.title ?? 'Class list'}>
@@ -103,54 +106,72 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
           )}
           {!started && <p className="text-xs text-muted">Attendance can be marked from 1 hour before class.</p>}
 
-          <ul className="divide-y divide-line">
-            {r.bookings.length === 0 && <li className="py-4 text-sm text-muted">Nobody booked yet.</li>}
-            {r.bookings.map((b) => (
-              <li key={b.booking_id} className="flex flex-wrap items-center gap-3 py-3">
-                <button className="shrink-0 rounded-full" onClick={() => setOpenId(b.booking_id)} aria-label={`Open ${b.full_name}’s profile`}><Avatar path={b.avatar_path} name={b.full_name} size={52} /></button>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold"><button className="text-left underline decoration-line underline-offset-4 hover:decoration-brand-400" onClick={() => setOpenId(b.booking_id)}>{b.full_name}</button>{b.guest_name && <span className="chip ml-2 bg-accent-100 align-middle text-xs text-ink">+{b.guest_count ?? 1} {(b.guest_count ?? 1) > 1 ? 'friends' : 'friend'}: {b.guest_name}</span>}</p>
-                  {(b.phone || b.email) && (
-                    <p className="flex flex-wrap gap-x-3 text-xs">
-                      {b.phone && <a className="font-semibold text-brand-700" href={`tel:${b.phone.replace(/\s/g, '')}`}>📞 {b.phone}</a>}
-                      {b.email && <a className="truncate text-brand-700" href={`mailto:${b.email}`}>{b.email}</a>}
-                    </p>
-                  )}
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                    {b.is_new && <span className="chip bg-brand-600 text-white">New · first class</span>}
-                    {b.is_birthday && <span className="chip bg-accent-500 text-ink">🎂 Birthday{b.turning ? ` · ${b.turning}` : ''}</span>}
-                    <span className="text-muted">{b.kind === 'membership' && b.plan_name ? b.plan_name : KIND_LABEL[b.kind]} · {STATUS_LABEL[b.status] ?? b.status}</span>
-                  </div>
-                  {!b.avatar_path && b.kind !== 'staff' && (
-                    <div className="mt-1.5"><MemberPhotoButton memberId={b.user_id} name={b.full_name} hasPhoto={false} onSaved={() => void roster.reload()} className="btn-accent btn-sm" /></div>
-                  )}
-                </div>
-                {b.status !== 'pending_payment' && (
-                  <div className="flex gap-1">
-                    {started && (
-                      <>
-                        <button className={`btn-sm btn ${b.status === 'attended' ? 'bg-success text-white' : 'btn-ghost'}`} onClick={() => void mark(b, 'attended')}>Here</button>
-                        <button className={`btn-sm btn ${b.status === 'no_show' ? 'bg-ink text-white' : 'btn-ghost'}`} onClick={() => void mark(b, 'no_show')}>No-show</button>
-                      </>
-                    )}
-                    {isAdmin && b.status === 'booked' && <button className="btn-sm btn-ghost text-danger" onClick={() => void cancel(b)}>Cancel</button>}
-                  </div>
-                )}
-              </li>
-            )).flatMap((row, i) => {
-              const b = r.bookings[i];
-              const friends = b.guests ?? (b.guest_name ? b.guest_name.split(', ').map((name) => ({ name, credit: false })) : []);
-              return [row, ...friends.map((f, j) => (
-                <li key={`${b.booking_id}-f${j}`} className="flex items-center gap-3 py-2 pl-6">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500 font-black text-ink">+1</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{f.name}</p>
-                    <p className="text-xs text-muted">Friend of {b.full_name} · {f.credit ? `a class from ${b.full_name.split(' ')[0]}’s pack` : 'free friend offer'}{b.status === 'attended' ? ' · arrived with them ✅' : ''}</p>
-                  </div>
-                </li>
-              ))];
-            })}
-          </ul>
+          {r.bookings.length === 0 && <p className="py-4 text-sm text-muted">Nobody booked yet.</p>}
+          {started && r.bookings.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-2xl bg-success/10 p-2"><p className="text-2xl font-black text-success">{here.length}</p><p className="text-xs font-semibold">Checked in</p></div>
+              <div className="rounded-2xl bg-accent-100 p-2"><p className="text-2xl font-black">{waiting.length}</p><p className="text-xs font-semibold">Not checked in</p></div>
+              <div className="rounded-2xl bg-canvas p-2"><p className="text-2xl font-black text-muted">{noShows.length}</p><p className="text-xs font-semibold">No-show</p></div>
+            </div>
+          )}
+          {(started ? [
+            { key: 'waiting', title: `Not checked in yet (${waiting.length})`, list: waiting },
+            { key: 'here', title: `Checked in (${here.length})`, list: here },
+            { key: 'noshow', title: `No-show (${noShows.length})`, list: noShows },
+          ] : [{ key: 'all', title: '', list: r.bookings }]).filter((g) => g.list.length > 0).map((g) => (
+            <section key={g.key}>
+              {g.title && <h3 className={`mb-1 text-sm font-black uppercase tracking-wide ${g.key === 'here' ? 'text-success' : g.key === 'waiting' ? 'text-ink' : 'text-muted'}`}>{g.key === 'here' ? '✅ ' : g.key === 'waiting' ? '⏳ ' : ''}{g.title}</h3>}
+              <ul className="space-y-2">
+                {g.list.flatMap((b) => {
+                  const isHere = b.status === 'attended';
+                  const friends = b.guests ?? (b.guest_name ? b.guest_name.split(', ').map((name) => ({ name, credit: false })) : []);
+                  return [
+                    <li key={b.booking_id} className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 ${isHere ? 'border-2 border-success bg-success/10' : b.status === 'no_show' ? 'bg-canvas opacity-70' : 'border border-line'}`}>
+                      <button className="relative shrink-0 rounded-full" onClick={() => setOpenId(b.booking_id)} aria-label={`Open ${b.full_name}’s profile`}>
+                        <Avatar path={b.avatar_path} name={b.full_name} size={52} />
+                        {isHere && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-success text-sm font-black text-white ring-2 ring-white">✓</span>}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold"><button className="text-left underline decoration-line underline-offset-4 hover:decoration-brand-400" onClick={() => setOpenId(b.booking_id)}>{b.full_name}</button>{b.guest_name && <span className="chip ml-2 bg-accent-100 align-middle text-xs text-ink">+{b.guest_count ?? 1} {(b.guest_count ?? 1) > 1 ? 'friends' : 'friend'}: {b.guest_name}</span>}</p>
+                        {isHere && <p className="text-sm font-bold text-success">Checked in{b.checked_in_at ? ` at ${fmt.time(b.checked_in_at)}` : ''} · {b.self_checked_in ? 'scanned the QR' : 'marked by staff'}</p>}
+                        {(b.phone || b.email) && !isHere && (
+                          <p className="flex flex-wrap gap-x-3 text-xs">
+                            {b.phone && <a className="font-semibold text-brand-700" href={`tel:${b.phone.replace(/\s/g, '')}`}>📞 {b.phone}</a>}
+                            {b.email && <a className="truncate text-brand-700" href={`mailto:${b.email}`}>{b.email}</a>}
+                          </p>
+                        )}
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                          {b.is_new && <span className="chip bg-brand-600 text-white">New · first class</span>}
+                          {b.is_birthday && <span className="chip bg-accent-500 text-ink">🎂 Birthday{b.turning ? ` · ${b.turning}` : ''}</span>}
+                          <span className="text-muted">{b.kind === 'membership' && b.plan_name ? b.plan_name : KIND_LABEL[b.kind]}{started ? '' : ` · ${STATUS_LABEL[b.status] ?? b.status}`}</span>
+                        </div>
+                        {!b.avatar_path && b.kind !== 'staff' && (
+                          <div className="mt-1.5"><MemberPhotoButton memberId={b.user_id} name={b.full_name} hasPhoto={false} onSaved={() => void roster.reload()} className="btn-accent btn-sm" /></div>
+                        )}
+                      </div>
+                      {b.status !== 'pending_payment' && (
+                        <div className="flex gap-1">
+                          {started && !isHere && <button className="btn-sm btn bg-success text-white" onClick={() => void mark(b, 'attended')}>Check in</button>}
+                          {started && b.status === 'booked' && <button className="btn-sm btn-ghost" onClick={() => void mark(b, 'no_show')}>No-show</button>}
+                          {started && isHere && <button className="btn-sm btn-ghost text-muted" onClick={() => void mark(b, 'no_show')}>Not here</button>}
+                          {isAdmin && b.status === 'booked' && <button className="btn-sm btn-ghost text-danger" onClick={() => void cancel(b)}>Cancel</button>}
+                        </div>
+                      )}
+                    </li>,
+                    ...friends.map((f, j) => (
+                      <li key={`${b.booking_id}-f${j}`} className="flex items-center gap-3 py-1 pl-6">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-500 font-black text-ink">+1</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold">{f.name}</p>
+                          <p className="text-xs text-muted">Friend of {b.full_name} · {f.credit ? `a class from ${b.full_name.split(' ')[0]}’s pack` : 'free friend offer'}{isHere ? ' · arrived with them ✅' : ''}</p>
+                        </div>
+                      </li>
+                    )),
+                  ];
+                })}
+              </ul>
+            </section>
+          ))}
 
           {r.status === 'scheduled' && new Date(r.ends_at) > new Date() && (
             <AddMember sessionId={sessionId} onAdded={() => { void roster.reload(); onChanged?.(); }} />

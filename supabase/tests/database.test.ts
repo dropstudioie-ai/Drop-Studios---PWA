@@ -1086,6 +1086,11 @@ run('database: plans, booking, allowances, pauses, security', () => {
       expect((await as<{ r: { ok: boolean } }>(db, user(m), `select check_in($1, $2) r`, [await makeSession({ style: 'hip-hop', startsInMinutes: 30 }), t]))[0].r.ok).toBe(false);
       const [{ r }] = await as<{ r: { ok: boolean } }>(db, user(m), `select check_in($1, $2) r`, [sid, t]);
       expect(r.ok).toBe(true);
+      // The class list shows they scanned in themselves, and when.
+      const [{ ro }] = await as<{ ro: { bookings: { user_id: string; status: string; checked_in_at: string | null; self_checked_in: boolean }[] } }>(db, user(admin), `select staff_roster($1) ro`, [sid]);
+      const me = ro.bookings.find((x) => x.user_id === m)!;
+      expect(me).toMatchObject({ status: 'attended', self_checked_in: true });
+      expect(me.checked_in_at).toBeTruthy();
       await db.query(`update checkin_passes set expires_at = now() - interval '1 minute' where token = $1`, [t]);
       expect((await as<{ r: { ok: boolean; reason: string } }>(db, user(m), `select check_in($1, $2) r`, [sid, t]))[0].r).toMatchObject({ ok: false, reason: 'checkin_code_expired' });
     });

@@ -1,3 +1,4 @@
+import { fmt } from '../domain/time';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { RosterEntry } from '../api/types';
@@ -57,8 +58,12 @@ export function RosterMemberProfile({ b, isAdmin, canMark, onBack, onMark, onPho
 
       {canMark && b.status !== 'pending_payment' && (
         <div className="grid grid-cols-2 gap-2">
-          <button className={`btn ${b.status === 'attended' ? 'bg-success text-white' : 'btn-outline'}`} onClick={() => onMark('attended')}>Here</button>
-          <button className={`btn ${b.status === 'no_show' ? 'bg-ink text-white' : 'btn-outline'}`} onClick={() => onMark('no_show')}>No-show</button>
+          {b.status === 'attended'
+            ? <p className="col-span-2 rounded-2xl border-2 border-success bg-success/10 p-3 text-center font-bold text-success">✅ Checked in{b.checked_in_at ? ` at ${fmt.time(b.checked_in_at)}` : ''} · {b.self_checked_in ? 'scanned the QR' : 'marked by staff'}</p>
+            : <button className="btn bg-success text-white" onClick={() => onMark('attended')}>Check in</button>}
+          {b.status === 'attended'
+            ? <button className="btn-ghost col-span-2 text-muted" onClick={() => onMark('no_show')}>Not here? Mark as no-show</button>
+            : <button className={`btn ${b.status === 'no_show' ? 'bg-ink text-white' : 'btn-outline'}`} onClick={() => onMark('no_show')}>{b.status === 'no_show' ? 'No-show ✓' : 'No-show'}</button>}
         </div>
       )}
       {isAdmin && b.kind !== 'staff' && <Link to={`/admin/customers?user=${b.user_id}`} className="btn-ghost w-full">Open full member page →</Link>}

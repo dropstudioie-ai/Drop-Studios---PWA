@@ -126,6 +126,10 @@ export interface RosterEntry {
   is_new: boolean;
   is_birthday: boolean;
   turning: number | null;
+  /** When they were checked in (scanned or marked by staff). */
+  checked_in_at?: string | null;
+  /** True when they scanned the class QR themselves. */
+  self_checked_in?: boolean;
 }
 
 export interface Roster {
