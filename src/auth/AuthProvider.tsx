@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../api/types';
 import { previewMode, setPreviewMode, type PreviewMode } from '../lib/preview';
+import { REAL_HEADER, setViewAsTarget, viewAsTarget, type ViewAsTarget } from '../lib/viewAs';
 
 interface AuthState {
   session: Session | null;
@@ -15,6 +16,10 @@ interface AuthState {
   /** Admin previewing the app as a member or a logged-out visitor. */
   preview: PreviewMode;
   setPreview: (m: PreviewMode) => void;
+  /** The member being viewed as, in member preview. */
+  viewAs: ViewAsTarget | null;
+  /** Start viewing the app exactly as this member sees it (read-only). */
+  viewAsMember: (t: ViewAsTarget) => void;
   /** The real role, even while previewing. */
   realAdmin: boolean;
   refreshProfile: () => Promise<void>;
@@ -34,9 +39,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
       return;
     }
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+    // Always the admin's own profile, even while viewing as a member.
+    const { data } = await supabase.from('profiles').select('*').eq('id', userId).setHeader(REAL_HEADER, '1').maybeSingle();
     setProfile((data as Profile | null) ?? null);
   }, []);
+  const [viewAs, setViewAs] = useState<ViewAsTarget | null>(viewAsTarget());
+  const [memberProfile, setMemberProfile] = useState<Profile | null>(null);
+  useEffect(() => {
+    if (!viewAs) { setMemberProfile(null); return; }
+    // Runs as the member (x-view-as), so it is their own row.
+    void supabase.from('profiles').select('*').eq('id', viewAs.id).maybeSingle()
+      .then(({ data }) => setMemberProfile((data as Profile | null) ?? null));
+  }, [viewAs]);
 
   useEffect(() => {
     let active = true;
@@ -59,23 +73,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const realAdmin = profile?.role === 'admin';
   const pv: PreviewMode = realAdmin ? preview : null;
+  const asMember = pv === 'member' && viewAs && memberProfile ? { viewAs, memberProfile } : null;
   const value = useMemo<AuthState>(() => ({
-    session: pv === 'visitor' ? null : session,
-    profile: pv === 'visitor' ? null : pv === 'member' && profile ? { ...profile, role: 'customer' } : profile,
+    session: pv === 'visitor' ? null
+      : asMember && session ? { ...session, user: { ...session.user, id: asMember.viewAs.id, email: asMember.viewAs.email ?? undefined } }
+      : session,
+    profile: pv === 'visitor' ? null
+      : asMember ? asMember.memberProfile
+      : pv === 'member' && profile ? { ...profile, role: 'customer' } : profile,
     loading,
     isAdmin: !pv && profile?.role === 'admin',
     isStaff: !pv && (profile?.role === 'admin' || profile?.role === 'instructor'),
     canViewFinance: !pv && profile?.role === 'admin' && profile?.finance_access !== false,
     preview: pv,
     realAdmin,
-    setPreview: (m: PreviewMode) => { setPreviewMode(m); setPreviewState(m); },
+    setPreview: (m: PreviewMode) => { setPreviewMode(m); setPreviewState(m); setViewAs(viewAsTarget()); },
+    viewAs: pv === 'member' ? viewAs : null,
+    viewAsMember: (t: ViewAsTarget) => { setPreviewMode('member'); setViewAsTarget(t); setPreviewState('member'); setViewAs(t); },
     refreshProfile: () => loadProfile(session?.user.id),
     signOut: async () => {
-      setPreviewMode(null); setPreviewState(null);
+      setPreviewMode(null); setPreviewState(null); setViewAs(null);
       await supabase.auth.signOut();
       setProfile(null);
     },
-  }), [session, profile, loading, loadProfile, pv, realAdmin]);
+  }), [session, profile, loading, loadProfile, pv, realAdmin, viewAs, memberProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

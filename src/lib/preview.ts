@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { setViewAsTarget } from './viewAs';
 
 /** Admin "view as member / visitor": the app shows what they see, but nothing can be booked, cancelled or paid. */
 export type PreviewMode = 'member' | 'visitor' | null;
@@ -7,6 +8,7 @@ let mode: PreviewMode = (() => { try { const v = sessionStorage.getItem(KEY); re
 export const previewMode = () => mode;
 export function setPreviewMode(m: PreviewMode) {
   mode = m;
+  if (m !== 'member') setViewAsTarget(null);
   try { if (m) sessionStorage.setItem(KEY, m); else sessionStorage.removeItem(KEY); } catch { /* storage unavailable */ }
 }
 /** Supabase client for actions that change something: refused while previewing. */

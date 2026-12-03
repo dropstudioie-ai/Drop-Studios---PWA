@@ -1,5 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
+import { MemberViewPicker } from '../../components/MemberViewPicker';
 
 const TABS = [
   ['', 'Overview'],
@@ -22,13 +24,14 @@ const TABS = [
 export default function AdminLayout() {
   const { setPreview } = useAuth();
   const navigate = useNavigate();
+  const [picking, setPicking] = useState(false);
   const view = (m: 'member' | 'visitor') => { setPreview(m); navigate('/'); };
   return (
     <div className="container-page py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-black">Studio admin</h1>
         <span className="flex gap-2">
-          <button className="btn-outline btn-sm" onClick={() => view('member')}>👀 Members view</button>
+          <button className="btn-outline btn-sm" onClick={() => setPicking(true)}>👀 Members view</button>
           <button className="btn-outline btn-sm" onClick={() => view('visitor')}>👀 Non-members view</button>
         </span>
       </div>
@@ -41,6 +44,7 @@ export default function AdminLayout() {
         ))}
       </nav>
       <div className="mt-6"><Outlet /></div>
+      {picking && <MemberViewPicker onClose={() => setPicking(false)} />}
     </div>
   );
 }

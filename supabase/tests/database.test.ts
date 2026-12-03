@@ -2764,4 +2764,41 @@ run('database: plans, booking, allowances, pauses, security', () => {
       expect((await db.query(`select count(*)::int n from memberships where user_id = $1`, [n])).rows[0].n).toBe(0);
     });
   });
+  describe('admin views the app as a member', () => {
+    const runAs = async (caller: string, header: Record<string, string> | null) => {
+      await db.query('begin');
+      try {
+        await db.query('set local role authenticated');
+        await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [caller]);
+        await db.query(`select set_config('request.headers', $1, true)`, [JSON.stringify(header ?? {})]);
+        await db.query('select public.pre_request()');
+        const who = (await db.query('select auth.uid()::text id, current_setting(\'transaction_read_only\') ro')).rows[0];
+        let wrote = true;
+        try { await db.query('savepoint s'); await db.query(`update profiles set phone = phone where id = auth.uid()`); await db.query('release savepoint s'); }
+        catch { wrote = false; await db.query('rollback to savepoint s'); }
+        return { ...who, wrote };
+      } finally { await db.query('rollback'); }
+    };
+    it('runs as the member, read only, only for admins', async () => {
+      const mem = await createUser(db, 'Viewed');
+      const inst = await createUser(db, 'ViewInst', 'instructor');
+      const r = await runAs(admin, { 'x-view-as': mem });
+      expect(r).toEqual({ id: mem, ro: 'on', wrote: false });
+      const s = await runAs(inst, { 'x-view-as': mem });
+      expect(s.id).toBe(inst);
+      expect(s.ro).toBe('off');
+      const n = await runAs(admin, null);
+      expect(n).toEqual({ id: admin, ro: 'off', wrote: true });
+      const bad = await runAs(admin, { 'x-view-as': 'nonsense' });
+      expect(bad.id).toBe(admin);
+      const notCustomer = await runAs(admin, { 'x-view-as': inst });
+      expect(notCustomer.id).toBe(admin);
+    });
+    it('lists members to pick from (admins only)', async () => {
+      const rows = await as(db, user(admin), `select * from admin_preview_members('Viewed')`);
+      expect(rows.length).toBeGreaterThan(0);
+      const mem = await createUser(db, 'Nosy');
+      expect(await as(db, user(mem), `select * from admin_preview_members(null)`)).toEqual([]);
+    });
+  });
 });
