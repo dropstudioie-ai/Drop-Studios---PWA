@@ -22,4 +22,4 @@ Brand colours: orange #FF7A00 · black #0B0B0D · white #FFFFFF.
 
 ## social/
 - reel-cover-hip-hop-wednesdays.jpg — Hip Hop every Wednesday 19:30 reel cover
-- drop-holiday-break-2026.mp4 — 15 s holiday break video (new photos) (22 Dec – 1 Jan, back Sat 2 Jan)
+- drop-holiday-break-2026.mp4 — 15 s holiday break video (photos from several classes, no emojis) (22 Dec – 1 Jan, back Sat 2 Jan)
