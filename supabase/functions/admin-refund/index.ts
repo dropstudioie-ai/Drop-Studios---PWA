@@ -10,11 +10,18 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => null) as { payment_id?: string; amount_cents?: number; reason?: string } | null;
   if (typeof body?.payment_id !== 'string' || !body.reason?.trim()) return json(req, { error: 'invalid_request' }, 400);
 
-  const supa = userClient(req);
-  const { data: auth } = await supa.auth.getUser();
-  if (!auth.user) return json(req, { error: 'not_authenticated' }, 401);
+  // The studio's own server-side tools may call with the service role key (actor recorded as none).
+  const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const internal = bearer.length > 0 && bearer === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const supa = internal ? adminClient() : userClient(req);
+  let actorId: string | null = null;
+  if (!internal) {
+    const { data: auth } = await supa.auth.getUser();
+    if (!auth.user) return json(req, { error: 'not_authenticated' }, 401);
+    actorId = auth.user.id;
+  }
   // Admin check and refundable check happen in the database.
-  const { data: pay, error } = await supa.rpc('admin_can_refund', { p_payment_id: body.payment_id });
+  const { data: pay, error } = await supa.rpc(internal ? '_admin_can_refund' : 'admin_can_refund', { p_payment_id: body.payment_id });
   if (error) return json(req, { error: dbErrorCode(error) }, 400);
 
   const amount = Math.round(body.amount_cents ?? pay.amount_cents);
@@ -29,7 +36,7 @@ Deno.serve(async (req) => {
   const r = await refundPayment(cfg, { paymentId: pay.payment_id, squarePaymentId, amountCents: amount, currency: pay.currency, reason: body.reason });
   if (!r.ok) return json(req, { error: 'refund_failed' }, 502);
   await adminClient().from('audit_log').insert({
-    action: 'refund_requested', entity_type: 'payment', entity_id: pay.payment_id, actor_id: auth.user.id,
+    action: 'refund_requested', entity_type: 'payment', entity_id: pay.payment_id, actor_id: actorId,
     details: { amount_cents: amount, reason: body.reason, square_refund: r.body.refund?.id, status: r.body.refund?.status },
   });
   return json(req, { ok: true, status: r.body.refund?.status ?? 'PENDING' });

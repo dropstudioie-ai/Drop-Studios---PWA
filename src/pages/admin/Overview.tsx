@@ -161,14 +161,14 @@ function CancelledPaidClasses() {
         {rows.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span><Link className="font-semibold underline" to={`/admin/customers?user=${c.user_id}`}>{c.member?.full_name ?? 'Member'}</Link> · {c.class_title}, {fmt.dateTime(c.class_starts_at)} · {formatPrice(c.amount_cents, 'EUR')}
-              <span className="block text-xs text-muted">{c.status === 'waiting' ? 'Waiting for them to choose a class credit or a refund (asked by email and in the app)' : c.status === 'refund_requested' ? '💶 They cancelled their Drop In and ask for a refund: approve (refunds their card) or decline (they get a class credit)' : 'Chose a refund: refund it in Square (member → Payments → Refund)'}</span></span>
+              <span className="block text-xs text-muted">{c.status === 'waiting' ? 'Waiting for them to choose a class credit or a refund (asked by email and in the app)' : c.status === 'refund_requested' ? '💶 They cancelled their Drop In and ask for a refund: approve (refunds their card) or decline (they get a class credit)' : c.status === 'refund_sent' ? `⏳ Refund sent to Square${c.refund_sent_at ? ` on ${fmt.date(c.refund_sent_at)}` : ''}. Pending until Square confirms it (usually within a day); it then closes by itself.` : '⚠️ Chose a refund: not refunded yet. Press Refund now to return the money to their card.'}</span></span>
             {c.status === 'refund_requested' ? (
               <span className="flex gap-2">
                 <button className="btn-primary btn-sm" onClick={() => void act(async () => {
                   if (!confirm(`Refund ${formatPrice(c.amount_cents, 'EUR')} to ${c.member?.full_name ?? 'this member'}'s card?`)) throw new Error('Not refunded');
                   await adminRefund(c.payment_id, c.amount_cents, `Drop In cancelled by member: ${c.class_title}`);
                   await ticketChoices.decideRefund(c.id, true);
-                }, 'Refunded and member told')}>Approve &amp; refund</button>
+                }, 'Refund sent to Square and member told')}>Approve &amp; refund</button>
                 <button className="btn-outline btn-sm" onClick={() => void act(() => ticketChoices.decideRefund(c.id, false, prompt('Note for them (optional)') ?? undefined), 'Declined: class credit given and member told')}>Decline (give credit)</button>
               </span>
             ) : c.status === 'waiting' ? (
@@ -176,7 +176,13 @@ function CancelledPaidClasses() {
                 <button className="btn-outline btn-sm" onClick={() => void act(() => ticketChoices.adminChoose(c.id, true), 'Class credit given (valid 1 month)')}>Give credit</button>
                 <button className="btn-ghost btn-sm" onClick={() => void act(() => ticketChoices.adminChoose(c.id, false), 'Marked as refund')}>They want a refund</button>
               </span>
-            ) : <button className="btn-primary btn-sm" onClick={() => void act(() => ticketChoices.markRefunded(c.id), 'Marked refunded')}>Refunded ✓</button>}
+            ) : c.status === 'refund' ? (
+              <button className="btn-primary btn-sm" onClick={() => void act(async () => {
+                if (!confirm(`Refund ${formatPrice(c.amount_cents, 'EUR')} to ${c.member?.full_name ?? 'this member'}'s card now?`)) throw new Error('Not refunded');
+                await adminRefund(c.payment_id, c.amount_cents, `Class cancelled by the studio: ${c.class_title}`);
+                await ticketChoices.refundSent(c.id);
+              }, 'Refund sent to Square and member told')}>Refund {formatPrice(c.amount_cents, 'EUR')} now</button>
+            ) : <span className="chip bg-white text-muted">Pending</span>}
           </li>
         ))}
       </ul>

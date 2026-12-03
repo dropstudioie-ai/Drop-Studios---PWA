@@ -459,7 +459,7 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
       return {
         subject: p.approved ? `💶 Your refund of ${eur(p.amount_cents)} is on its way` : `About your refund request: you have a class credit`,
         text: p.approved
-          ? `${hi}\n\nYour refund request for the ${p.title} Drop In on ${slot(p.starts_at, null)} is approved. ${eur(p.amount_cents)} is being refunded to your card; it usually shows within 5–10 working days.${p.note ? `\n\nA note from the studio: ${p.note}` : ''}\n\nDrop Studios`
+          ? `${hi}\n\n${p.studio_cancelled ? `Sorry again that ${p.title} on ${slot(p.starts_at, null)} was cancelled. We've now refunded ${eur(p.amount_cents)} to your card` : `Your refund request for the ${p.title} Drop In on ${slot(p.starts_at, null)} is approved. ${eur(p.amount_cents)} is being refunded to your card`}; it usually shows within 5–10 working days.${p.note ? `\n\nA note from the studio: ${p.note}` : ''}\n\nDrop Studios`
           : `${hi}\n\nWe can't refund the ${p.title} Drop In on ${slot(p.starts_at, null)}${p.note ? ` (${p.note})` : ''}, but you haven't lost it: you have a class credit for a class up to ${eur(p.amount_cents)}${p.credit_expires_at ? `, valid until ${dateWithYear(String(p.credit_expires_at))}` : ''}. Book it in the app:\n${site()}/timetable\n\nDrop Studios`,
         url: p.approved ? '/account' : '/timetable',
       };

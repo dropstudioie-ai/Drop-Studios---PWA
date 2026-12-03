@@ -896,7 +896,15 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await as(db, user(m), `select choose_ticket_credit_or_refund($1, false)`, [c2.id]);
       expect((await db.query(`select count(*)::int n from audit_log where action = 'ticket_refund_required' and details ->> 'booking_id' = $1`, [b2])).rows[0].n).toBe(1);
       expect((await db.query(`select count(*)::int n from notification_outbox where kind = 'ticket_refund_requested' and user_id = $1`, [owner])).rows[0].n).toBe(1);
-      await as(db, user(owner), `select admin_mark_ticket_refunded($1)`, [c2.id]);
+      // Can't be ticked as refunded by hand: it stays pending until Square confirms.
+      await expectError(as(db, user(owner), `select admin_mark_ticket_refunded($1)`, [c2.id]), 'refund_not_confirmed');
+      await as(db, user(owner), `select admin_ticket_refund_sent($1)`, [c2.id]);
+      expect((await db.query(`select status from ticket_choices where id = $1`, [c2.id])).rows[0].status).toBe('refund_sent');
+      const [mail] = (await db.query(`select payload from notification_outbox where kind = 'refund_decided' and user_id = $1`, [m])).rows;
+      expect(mail.payload.studio_cancelled).toBe(true);
+      await expectError(as(db, user(owner), `select admin_ticket_refund_sent($1)`, [c2.id]), 'choice_not_found');
+      // Square's refund webhook marks the payment refunded: the refund closes by itself.
+      await db.query(`update payments set status = 'refunded' where id = (select payment_id from ticket_choices where id = $1)`, [c2.id]);
       expect((await db.query(`select status from ticket_choices where id = $1`, [c2.id])).rows[0].status).toBe('refunded');
       await db.query(`update profiles set role = 'customer', finance_access = false where id = $1`, [owner]);
     });
@@ -961,7 +969,7 @@ run('database: plans, booking, allowances, pauses, security', () => {
       const [ch2] = (await db.query(`select id from ticket_choices where booking_id = $1`, [d.booking])).rows;
       expect((await as<{ r: { refund_requests: number } }>(db, user(owner), `select admin_approvals() r`))[0].r.refund_requests).toBeGreaterThan(0);
       await as(db, user(owner), `select admin_decide_refund_request($1, true)`, [ch2.id]);
-      expect((await db.query(`select status from ticket_choices where id = $1`, [ch2.id])).rows[0].status).toBe('refunded');
+      expect((await db.query(`select status from ticket_choices where id = $1`, [ch2.id])).rows[0].status).toBe('refund_sent');
       expect((await db.query(`select count(*)::int n from notification_outbox where kind = 'refund_decided' and user_id in ($1, $2)`, [b.c, d.c])).rows[0].n).toBe(2);
       await db.query(`update profiles set role = 'customer', finance_access = false where id = $1`, [owner]);
     });
