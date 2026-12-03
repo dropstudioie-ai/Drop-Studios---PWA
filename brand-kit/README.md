@@ -12,11 +12,14 @@ Use the **.svg** (vector, any size) when the printer accepts it; otherwise the *
 | drop-logo-all-white | Dark garments, 1-colour print |
 | drop-logo-all-black | Light garments, 1-colour print |
 | drop-logo-all-orange | 1-colour orange print |
-| drop-icon-white-orange | "D" mark on dark garments (sleeve, cap, chest) |
+| drop-d-mark-white-orange | D with orange play, square 5000 px: dark garments (chest, back, sleeve, cap) |
+| drop-d-mark-black-orange | D with orange play, square 5000 px: light garments |
+| drop-d-mark-all-white / all-black | D mark, 1-colour print |
+| drop-icon-white-orange | Older trimmed D mark, dark garments |
 | drop-icon-black-orange | "D" mark on light garments |
 
 Brand colours: orange #FF7A00 · black #0B0B0D · white #FFFFFF.
 
 ## social/
 - reel-cover-hip-hop-wednesdays.jpg — Hip Hop every Wednesday 19:30 reel cover
-- drop-holiday-break-2026.mp4 — 15 s holiday break video (22 Dec – 1 Jan, back Sat 2 Jan)
+- drop-holiday-break-2026.mp4 — 15 s holiday break video (new photos) (22 Dec – 1 Jan, back Sat 2 Jan)
