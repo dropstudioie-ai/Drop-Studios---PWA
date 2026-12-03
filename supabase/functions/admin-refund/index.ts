@@ -21,8 +21,17 @@ Deno.serve(async (req) => {
     actorId = auth.user.id;
   }
   // Admin check and refundable check happen in the database.
-  const { data: pay, error } = await supa.rpc(internal ? '_admin_can_refund' : 'admin_can_refund', { p_payment_id: body.payment_id });
-  if (error) return json(req, { error: dbErrorCode(error) }, 400);
+  let pay: { payment_id: string; amount_cents: number; currency: string; provider_payment_ref: string | null; provider_payment_id: string | null };
+  if (internal) {
+    const { data: p } = await supa.from('payments').select('id, status, provider, amount_cents, currency, provider_payment_ref, provider_payment_id').eq('id', body.payment_id).maybeSingle();
+    if (!p) return json(req, { error: 'payment_not_found' }, 400);
+    if (p.status !== 'succeeded' || p.provider !== 'square' || !(p.amount_cents > 0)) return json(req, { error: 'payment_not_refundable' }, 400);
+    pay = { payment_id: p.id, amount_cents: p.amount_cents, currency: p.currency, provider_payment_ref: p.provider_payment_ref, provider_payment_id: p.provider_payment_id };
+  } else {
+    const { data, error } = await supa.rpc('admin_can_refund', { p_payment_id: body.payment_id });
+    if (error) return json(req, { error: dbErrorCode(error) }, 400);
+    pay = data;
+  }
 
   const amount = Math.round(body.amount_cents ?? pay.amount_cents);
   if (!(amount > 0 && amount <= pay.amount_cents)) return json(req, { error: 'invalid_amount' }, 400);
