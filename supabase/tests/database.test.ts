@@ -2606,6 +2606,31 @@ run('database: plans, booking, allowances, pauses, security', () => {
       expect((await as<{ d: number }>(db, user(other), `select rental_refund_due($1) d`, [late]))[0].d).toBe(0);
     });
 
+    it('admins see a renter’s profile and full history, and can flag them', async () => {
+      const u = await confirmedRenter('RentProfile');
+      const s = await at(9, 3, '12:00');
+      const [{ r }] = await as<{ r: { booking_ids: string[] } }>(db, user(u), `select request_rental($1, $2, false, 'Workshop', null, 3, false, true) r`, [s, plus(s, 60)]);
+      const [{ c }] = await as<{ c: { payment_id: string } }>(db, user(u), `select create_rental_checkout($1, $2, 'square') c`, [r.booking_ids, randomUUID()]);
+      await as(db, service, `select fulfill_payment($1, 'square', 'pi_prof', $2, 2500, 'eur')`, [c.payment_id, `evt_${randomUUID()}`]);
+      await as(db, user(u), `select cancel_rental($1, null, 'Teacher is ill, sorry')`, [r.booking_ids[0]]);
+      const [{ p }] = await as<{ p: { full_name: string; stats: { bookings: number; cancelled: number; paid_cents: number }; history: { cancel_reason: string }[]; flag: unknown } }>(db, user(admin), `select admin_renter($1) p`, [u]);
+      expect(p.full_name).toBe('RentProfile');
+      expect(p.stats.bookings).toBeGreaterThanOrEqual(1);   // includes their earlier confirmed rental
+      expect(p.stats.cancelled).toBe(1);
+      expect(p.stats.paid_cents).toBeGreaterThanOrEqual(2500);
+      expect(p.history.map((h) => h.cancel_reason)).toContain('Teacher is ill, sorry');
+      expect(p.flag).toBeNull();
+      await as(db, user(admin), `select admin_set_renter_flag($1, 'Late canceller')`, [u]);
+      const [{ q }] = await as<{ q: { flag: { note: string } } }>(db, user(admin), `select admin_renter($1) q`, [u]);
+      expect(q.flag.note).toBe('Late canceller');
+      const rows = await as<{ x: { user_id: string; renter_note: string }[] }>(db, user(admin), `select admin_rentals(now(), now() + interval '20 weeks') x`);
+      expect(rows[0].x.find((b) => b.user_id === u)?.renter_note).toBe('Late canceller');
+      await as(db, user(admin), `select admin_set_renter_flag($1, null)`, [u]);
+      expect((await db.query(`select count(*)::int n from rental_always_review where user_id = $1`, [u])).rows[0].n).toBe(0);
+      await expectError(as(db, user(u), `select admin_renter($1)`, [u]), 'forbidden');
+      await expectError(as(db, user(u), `select admin_set_renter_flag($1, 'x')`, [u]), 'forbidden');
+    });
+
     it('house rules must be accepted; DJ and party promotion are added to the price; the door code only after paying', async () => {
       const u = await confirmedRenter('RentAddons');
       const s = await at(7, 2, '10:00');

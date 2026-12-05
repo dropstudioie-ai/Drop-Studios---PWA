@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { useAsync } from '../../lib/useAsync';
 import { useFocus } from '../../lib/focus';
 import { addDaysToKey, formatKey, localDateKey, zonedTime } from '../../domain/time';
-import { HALF_HOURS, REASON_LABEL, rentals, STATUS_LABEL, toMinutes, type AdminRental, type RentalBlock, type RentalSettings } from '../../lib/rentals';
+import { HALF_HOURS, REASON_LABEL, rentals, STATUS_LABEL, toMinutes, type AdminRental, type RenterProfile, type RentalBlock, type RentalSettings } from '../../lib/rentals';
 import { cancelRental } from '../../lib/payments';
 import { formatPrice, parseEurosToCents } from '../../domain/money';
 import { messageFor } from '../../domain/messages';
-import { ErrorNotice, Field, PageSpinner, Spinner, useToast } from '../../components/ui';
+import { ErrorNotice, Field, PageSpinner, Sheet, Spinner, useToast } from '../../components/ui';
+import { Avatar } from '../../components/Avatar';
 import { Section } from './shared';
 
 const euro = (c: number) => formatPrice(c, 'EUR');
@@ -17,7 +18,7 @@ const when = (a: string, b: string) => {
   return `${d}, ${t(a)}–${t(b)}`;
 };
 
-function Request({ r, count, onDone }: { r: AdminRental; count: number; onDone: () => void }) {
+function Request({ r, count, onDone, onRenter }: { r: AdminRental; count: number; onDone: () => void; onRenter: (userId: string) => void }) {
   const toast = useToast();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ function Request({ r, count, onDone }: { r: AdminRental; count: number; onDone: 
   return (
     <li className="card border-2 border-accent-500 p-4">
       <p className="font-bold">{r.group_name ?? r.renter} · {when(r.starts_at, r.ends_at)}{r.series ? ` · weekly (${count} dates this month)` : ''}{r.is_party ? ' · 🎉 party' : ''}</p>
-      <p className="text-sm">{r.renter} · {r.renter_email}{r.renter_phone ? ` · ${r.renter_phone}` : ''}</p>
+      <p className="text-sm"><button type="button" className="font-semibold text-brand-600 underline decoration-dotted underline-offset-2" onClick={() => r.user_id && onRenter(r.user_id)}>{r.renter ?? 'Renter'}</button> · {r.renter_email}{r.renter_phone ? ` · ${r.renter_phone}` : ''}</p>
       {r.renter_note && <p className="mt-1 rounded-xl bg-danger/10 p-2 text-sm font-semibold text-danger">🚩 {r.renter_note}</p>}
       <p className="text-sm text-muted">{r.purpose ?? 'No purpose given'}{r.people ? ` · ${r.people} people` : ''} · {euro(r.total_cents)}{r.series ? ' per date' : ''}</p>
       <p className="mt-1 text-sm font-semibold text-accent-600">Needs you because: {r.reasons.map((x) => REASON_LABEL[x] ?? x).join(', ')}</p>
@@ -202,6 +203,91 @@ function RegularHires() {
   );
 }
 
+const STATUS_TONE: Record<string, string> = { confirmed: 'text-success', cancelled: 'text-danger', declined: 'text-danger', expired: 'text-muted', released: 'text-muted' };
+
+/** Everything about one renter: contact details, totals, every rental (with cancellations and refunds), and the owner's flag. */
+function RenterSheet({ userId, onClose, onChanged }: { userId: string; onClose: () => void; onChanged: () => void }) {
+  const toast = useToast();
+  const data = useAsync<RenterProfile>(() => rentals.renter(userId), [userId]);
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const p = data.data;
+  const date = (iso: string) => new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
+  const saveFlag = async (value: string | null) => {
+    setBusy(true);
+    try { await rentals.setRenterFlag(userId, value); toast(value ? 'Flag saved' : 'Flag removed'); setEditing(false); data.reload(); onChanged(); }
+    catch (e) { toast(messageFor((e as Error).message), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet open onClose={onClose} title={p?.full_name ?? 'Renter'}>
+      {data.loading && !p ? <div className="py-8 text-center"><Spinner /></div> : data.error ? <ErrorNotice error={data.error} /> : p && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <Avatar path={p.avatar_path} name={p.full_name} size={56} />
+            <div className="min-w-0 text-sm">
+              {p.email && <a className="block truncate font-semibold text-brand-600" href={`mailto:${p.email}`}>{p.email}</a>}
+              {p.phone && <a className="block text-brand-600" href={`tel:${p.phone}`}>{p.phone}</a>}
+              <span className="block text-xs text-muted">Account since {date(p.created_at)}{p.is_member ? ' · 💃 has an active membership' : ''}</span>
+            </div>
+          </div>
+
+          {p.flag && !editing && (
+            <div className="rounded-2xl bg-danger/10 p-3 text-sm">
+              <p className="font-bold text-danger">🚩 Flagged: you approve every booking</p>
+              {p.flag.note && <p className="mt-1 whitespace-pre-line text-ink">{p.flag.note}</p>}
+              <div className="mt-2 flex gap-2">
+                <button className="btn-ghost btn-sm" onClick={() => { setNote(p.flag?.note ?? ''); setEditing(true); }}>Edit note</button>
+                <button className="btn-ghost btn-sm text-danger" disabled={busy} onClick={() => { if (confirm('Remove the flag? Their bookings will no longer always need your approval.')) void saveFlag(null); }}>Remove flag</button>
+              </div>
+            </div>
+          )}
+          {!p.flag && !editing && <button className="btn-ghost btn-sm" onClick={() => { setNote(''); setEditing(true); }}>🚩 Flag this renter</button>}
+          {editing && (
+            <div className="rounded-2xl border border-line p-3">
+              <p className="text-sm font-semibold">Note to remember them by (only admins see it)</p>
+              <p className="text-xs text-muted">Flagged renters’ bookings always need your approval.</p>
+              <textarea className="input mt-2 min-h-24" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Cancelled two Saturdays at the last refundable moment" />
+              <div className="mt-2 flex gap-2">
+                <button className="btn-primary btn-sm" disabled={busy || !note.trim()} onClick={() => void saveFlag(note)}>{busy && <Spinner />}Save flag</button>
+                <button className="btn-ghost btn-sm" onClick={() => setEditing(false)}>Close</button>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4">
+            {[['Bookings', String(p.stats.bookings)], ['Paid', euro(p.stats.paid_cents)], ['Cancelled', String(p.stats.cancelled)], ['Refunded', euro(p.stats.refunded_cents)]].map(([k, v]) => (
+              <div key={k} className="rounded-2xl bg-canvas p-2"><p className="text-lg font-black">{v}</p><p className="text-xs text-muted">{k}</p></div>
+            ))}
+          </div>
+          {p.stats.late_cancels > 0 && <p className="text-xs font-semibold text-danger">{p.stats.late_cancels} paid booking{p.stats.late_cancels === 1 ? ' was' : 's were'} cancelled less than 14 days before.</p>}
+
+          <div>
+            <h3 className="font-bold">Booking history</h3>
+            {p.history.length ? (
+              <ul className="mt-1 divide-y divide-line">
+                {p.history.map((h) => (
+                  <li key={h.booking_id} className="py-2 text-sm">
+                    <p><strong>{when(h.starts_at, h.ends_at)}</strong>{h.is_party ? ' 🎉' : ''}{h.series ? ' · weekly' : ''}{h.group_name ? ` · ${h.group_name}` : ''}</p>
+                    <p className="text-xs text-muted">
+                      <span className={`font-semibold ${STATUS_TONE[h.status] ?? ''}`}>{STATUS_LABEL[h.status] ?? h.status}</span>
+                      {' · '}{euro(h.total_cents)}{h.paid ? ' paid' : ''} · booked {date(h.created_at)}
+                      {h.cancelled_at ? ` · cancelled ${date(h.cancelled_at)}` : ''}
+                      {h.refund_cents ? ` · refund ${euro(h.refund_cents)} ${h.refund_status === 'refunded' ? 'sent' : h.refund_status === 'failed' ? 'failed' : 'waiting for you'}` : ''}
+                      {h.purpose ? ` · ${h.purpose}` : ''}{h.people ? ` · ${h.people} people` : ''}
+                    </p>
+                    {h.cancel_reason && <p className="text-xs text-ink-soft">Why they cancelled: “{h.cancel_reason}”</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted">No bookings yet.</p>}
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
 export default function AdminRentals() {
   const toast = useToast();
   const from = new Date(Date.now() - 7 * 864e5), to = new Date(Date.now() + 16 * 7 * 864e5);
@@ -209,6 +295,7 @@ export default function AdminRentals() {
   const settings = useAsync(() => rentals.settings(), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
+  const [renterId, setRenterId] = useState<string | null>(null);
   const focusReq = useFocus('requests', !!list.data && list.data.some((r) => r.status === 'pending_approval'));
   if (list.loading && !list.data) return <PageSpinner />;
   if (list.error) return <ErrorNotice error={list.error} onRetry={list.reload} />;
@@ -226,16 +313,17 @@ export default function AdminRentals() {
         <Link to="/rent" className="chip bg-canvas font-semibold">Open the booking page ↗</Link>
       </div>
       <Section id="requests" title="Requests waiting for you" className={focusReq}>
-        {firstOfSeries.length ? <ul className="space-y-3">{firstOfSeries.map((r) => <Request key={r.booking_id} r={r} count={pending.filter((x) => r.series_id && x.series_id === r.series_id).length || 1} onDone={list.reload} />)}</ul>
+        {firstOfSeries.length ? <ul className="space-y-3">{firstOfSeries.map((r) => <Request key={r.booking_id} r={r} count={pending.filter((x) => r.series_id && x.series_id === r.series_id).length || 1} onDone={list.reload} onRenter={setRenterId} />)}</ul>
           : <p className="text-sm text-muted">Nothing to approve. 🎉</p>}
       </Section>
+      {renterId && <RenterSheet userId={renterId} onClose={() => setRenterId(null)} onChanged={list.reload} />}
       <Section title="Upcoming bookings">
         {upcoming.length ? (
           <ul className="divide-y divide-line">
             {upcoming.map((r) => (
               <li key={r.booking_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{when(r.starts_at, r.ends_at)}</strong> · {r.group_name ?? r.renter}{r.is_party ? ' 🎉' : ''}{r.series ? ' · weekly' : ''}
-                  <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · {r.renter}{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span>{r.status === 'cancelled' && r.cancel_reason && <span className="block text-xs text-ink-soft">Why they cancelled: “{r.cancel_reason}”</span>}{r.renter_note && <span className="block text-xs font-semibold text-danger">🚩 {r.renter_note}</span>}</span>
+                  <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · <button type="button" className="font-semibold text-brand-600 underline decoration-dotted underline-offset-2" onClick={() => r.user_id && setRenterId(r.user_id)}>{r.renter ?? 'Renter'}</button>{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span>{r.status === 'cancelled' && r.cancel_reason && <span className="block text-xs text-ink-soft">Why they cancelled: “{r.cancel_reason}”</span>}{r.renter_note && <span className="block text-xs font-semibold text-danger">🚩 {r.renter_note}</span>}</span>
                 <span className="flex gap-1">
                 <button className="btn-ghost btn-sm" onClick={() => setMoving(moving === r.booking_id ? null : r.booking_id)}>Move</button>
                 <button className="btn-ghost btn-sm text-danger" disabled={busy === r.booking_id} onClick={async () => {
