@@ -10,7 +10,9 @@ const ORANGE = '#ff7a00', BLUE = '#1f43e6', INK = '#0b1020', YELLOW = '#ffd23f';
 const HEAD = '"Archivo Variable", Archivo, "Inter Variable", sans-serif', BODY = '"Inter Variable", Inter, sans-serif';
 
 /** cartoon: features drawn as a cartoon head (made from their photo); else the photo itself, else their initial. */
-export interface VideoAssets { cartoon: CartoonTraits | null; head: HTMLImageElement | null; initial: string; logo: HTMLImageElement | null }
+export interface VideoAssets { cartoon: CartoonTraits | null; head: HTMLImageElement | null; initial: string; logo: HTMLImageElement | null; rank?: number | null }
+/** The year's top 10 get the gold edition. */
+const isPremium = (a: VideoAssets) => Boolean(a.rank && a.rank <= 10);
 
 const loadImg = async (src: string | null | undefined) => {
   if (!src) return null;
@@ -62,11 +64,13 @@ function poseAt(t: number): Pose {
   return p;
 }
 
-function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
+export function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
   const p = poseAt(t);
   const enter = t < 1.1 ? (1 - easeOutBack(clamp01(t / 1.1))) * 900 : 0;
   const pulse = Math.exp(-((t / BEAT) % 1) * 7); // a little squash on every beat
   const S = 0.9;
+  const gold = isPremium(a);
+  const SHIRT = gold ? '#ffc83d' : ORANGE, SLEEVE = gold ? '#e0a526' : '#e06400', LEGS = gold ? '#15151b' : BLUE;
   g.save();
   g.translate(540 + p.shift, 1530 + p.bounce + enter);
   g.scale(S * (1 + pulse * 0.015), S * (1 - pulse * 0.025));
@@ -88,36 +92,41 @@ function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
     const hip = [side * 52, 0] as const;
     const knee = seg(hip[0], hip[1], u, 175, side);
     const foot = seg(knee[0], knee[1], u + l, 170, side);
-    limb([hip, knee, foot], 62, BLUE); // brand-blue trousers stand out on the dark stage
+    limb([hip, knee, foot], 62, LEGS); // brand-blue trousers stand out on the dark stage
+    if (gold) limb([[hip[0] + side * 22, hip[1]], [knee[0] + side * 22, knee[1]], [foot[0] + side * 20, foot[1] - 10]], 8, '#ffc83d'); // gold side stripe
     g.fillStyle = '#fff'; g.beginPath(); g.ellipse(foot[0] + side * 26, foot[1] + 14, 56, 28, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = ORANGE; g.fillRect(foot[0] + side * 26 - 30, foot[1] + 8, 60, 9);
+    g.fillStyle = gold ? '#ffc83d' : ORANGE; g.fillRect(foot[0] + side * 26 - 30, foot[1] + 8, 60, 9);
   }
   // torso (leans from the hips)
   g.save(); g.rotate((p.lean * Math.PI) / 180);
   const neckY = -265;
   if (a.cartoon) { // long hair hangs behind the body
-    g.save(); g.translate(0, neckY - 126); g.rotate((p.head * Math.PI) / 180); g.scale(1.12, 1.12); drawCartoonHead(g, a.cartoon, t, pulse, p.lean / 9, 'back'); g.restore();
+    g.save(); g.translate(0, neckY - 126); g.rotate((p.head * Math.PI) / 180); g.scale(1.12, 1.12); drawCartoonHead(g, a.cartoon, t, pulse, p.lean / 9, 'back', gold); g.restore();
   }
   if (a.cartoon) { const sk = skinColour(a.cartoon); g.fillStyle = sk; g.fillRect(-34, neckY - 60, 68, 80); g.fillStyle = shade(sk, -0.2); g.fillRect(-34, neckY - 6, 68, 14); }
-  g.fillStyle = ORANGE;
+  g.fillStyle = SHIRT;
   g.beginPath();
   g.moveTo(-118, neckY + 30); g.quadraticCurveTo(0, neckY - 6, 118, neckY + 30);
   g.lineTo(78, 20); g.quadraticCurveTo(0, 40, -78, 20); g.closePath(); g.fill();
-  g.fillStyle = '#fff'; g.font = `900 58px ${HEAD}`; g.textAlign = 'center'; g.fillText('DROP', 0, neckY + 150);
+  if (gold) { // a team jersey with their rank
+    g.strokeStyle = '#15151b'; g.lineWidth = 10; g.beginPath(); g.moveTo(-60, neckY + 8); g.quadraticCurveTo(0, neckY + 50, 60, neckY + 8); g.stroke();
+    g.fillStyle = '#15151b'; g.font = `900 44px ${HEAD}`; g.textAlign = 'center'; g.fillText('DROP', 0, neckY + 112);
+    g.font = `900 110px ${HEAD}`; g.fillText(`#${a.rank}`, 0, neckY + 222);
+  } else { g.fillStyle = '#fff'; g.font = `900 58px ${HEAD}`; g.textAlign = 'center'; g.fillText('DROP', 0, neckY + 150); }
   // arms
   for (const side of [-1, 1]) {
     const [u, l] = side < 0 ? p.armL : p.armR;
     const sh = [side * 102, neckY + 46] as const;
     const el = seg(sh[0], sh[1], u, 150, side);
     const hand = seg(el[0], el[1], u + l, 140, side);
-    limb([sh, el, hand], 52, '#e06400'); // long sleeves, a shade darker than the shirt
+    limb([sh, el, hand], 52, SLEEVE); // long sleeves, a shade darker than the shirt
     g.fillStyle = '#fff'; g.beginPath(); g.arc(hand[0], hand[1], 34, 0, Math.PI * 2); g.fill(); // cartoon gloves
     g.strokeStyle = 'rgba(11,16,32,0.25)'; g.lineWidth = 4; g.stroke();
   }
   if (a.cartoon) {
     // cartoon head inspired by their photo
     g.save(); g.translate(0, neckY - 126); g.rotate((p.head * Math.PI) / 180); g.scale(1.12, 1.12);
-    drawCartoonHead(g, a.cartoon, t, pulse, p.lean / 9, 'front');
+    drawCartoonHead(g, a.cartoon, t, pulse, p.lean / 9, 'front', gold);
     g.restore(); g.restore(); g.restore();
     return;
   }
