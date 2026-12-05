@@ -103,8 +103,8 @@ function buildSlides(r: YearReview): ReactNode[] {
             {r.styles.map((x) => (
               <li key={x.style} className="flex items-center gap-2 text-sm">
                 <span className="w-28 shrink-0 truncate font-semibold">{x.style}</span>
-                <span className="h-2.5 rounded-full bg-accent-500" style={{ width: `${Math.max(6, (x.classes / fav.classes) * 100)}%` }} />
-                <span className="text-white/70">{x.classes}</span>
+                <span className="flex-1"><span className="block h-2.5 rounded-full bg-accent-500" style={{ width: `${Math.max(4, (x.classes / fav.classes) * 100)}%` }} /></span>
+                <span className="w-8 text-right text-white/70">{x.classes}</span>
               </li>
             ))}
           </ul>
