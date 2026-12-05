@@ -41,6 +41,7 @@ export const rentals = {
   moveFee: async (id: string) => Number(unwrap(await supabase.rpc('rental_move_fee', { p_booking_id: id })) ?? 0),
   requestMove: async (id: string, start: Date) => unwrap(await supabase.rpc('request_rental_move', { p_booking_id: id, p_new_start: start.toISOString() })) as { move_id: string; fee_cents: number },
   reschedule: async (id: string, start: Date) => unwrap(await supabase.rpc('reschedule_rental', { p_booking_id: id, p_new_start: start.toISOString() })),
+  renterByBooking: async (bookingId: string) => unwrap(await supabase.rpc('admin_renter_by_booking', { p_booking_id: bookingId })) as RenterProfile,
   renter: async (userId: string) => unwrap(await supabase.rpc('admin_renter', { p_user_id: userId })) as RenterProfile,
   setRenterFlag: async (userId: string, note: string | null) => { unwrap(await supabase.rpc('admin_set_renter_flag', { p_user_id: userId, p_note: note })); },
   admin: async (from: Date, to: Date) => unwrap(await supabase.rpc('admin_rentals', { p_from: from.toISOString(), p_to: to.toISOString() })) as AdminRental[],
