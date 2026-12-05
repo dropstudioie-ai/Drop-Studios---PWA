@@ -280,7 +280,18 @@ function StudioBookings({ uid }: { uid: string }) {
                   <Field label="From"><select className="input" value={time} onChange={(e) => setTime(e.target.value)}>{HALF_HOURS.map((h) => <option key={h}>{h}</option>)}</select></Field>
                   <button className="btn-primary btn-sm" disabled={busy === b.id} onClick={async () => {
                     setBusy(b.id);
-                    try { await rentals.reschedule(b.id, zonedTime(day, toMinutes(time))); toast('Booking moved'); setMoving(null); list.reload(); }
+                    try {
+                      const to = zonedTime(day, toMinutes(time));
+                      const fee = await rentals.moveFee(b.id);
+                      if (fee > 0) {
+                        if (!confirm(`It’s less than 7 days before your booking, so moving it now costs ${formatPrice(fee, 'EUR')} (50% of the booking). Pay the fee and move it?`)) return;
+                        const mv = await rentals.requestMove(b.id, to);
+                        const next = await checkout({ rental_move_id: mv.move_id, idempotency_key: crypto.randomUUID() });
+                        if ('redirect' in next) window.location.href = next.redirect; else navigate(next.navigate);
+                        return;
+                      }
+                      await rentals.reschedule(b.id, to); toast('Booking moved'); setMoving(null); list.reload();
+                    }
                     catch (e) { toast(messageFor((e as Error).message), 'error'); } finally { setBusy(null); }
                   }}>Move it</button>
                   <button className="btn-ghost btn-sm" onClick={() => setMoving(null)}>Close</button>
@@ -466,7 +477,7 @@ function RentalCancelSheet({ booking, onClose, onDone, onMove }: { booking: Rent
             : `Under our cancellation policy this booking is too close to the date for a refund. You paid ${formatPrice(booking.total_cents, 'EUR')}.`}
         </Notice>
       )}
-      {canMove && <p className="mt-3 text-sm text-ink-soft">Plans changed? You can <button type="button" className="font-semibold text-brand-600 underline" onClick={onMove}>move it to another day</button> for free instead.</p>}
+      {canMove && <p className="mt-3 text-sm text-ink-soft">Plans changed? You can <button type="button" className="font-semibold text-brand-600 underline" onClick={onMove}>move it to another day</button> instead (free 7+ days before, 50% fee after that).</p>}
       <label className="mt-4 block text-sm font-semibold" htmlFor="rental-cancel-reason">Why are you cancelling? (required)</label>
       <textarea id="rental-cancel-reason" className="input mt-1 min-h-24" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Please tell us what happened" />
       {error && <div className="mt-3"><ErrorNotice error={error} /></div>}

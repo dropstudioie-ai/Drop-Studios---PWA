@@ -2606,6 +2606,45 @@ run('database: plans, booking, allowances, pauses, security', () => {
       expect((await as<{ d: number }>(db, user(other), `select rental_refund_due($1) d`, [late]))[0].d).toBe(0);
     });
 
+    it('moving is free 7+ days before, 50% fee (paid first) from 7 days to 24 hours, never in the last 24 hours', async () => {
+      const u = await confirmedRenter('RentMover');
+      const s = await at(10, 3, '10:00');
+      const [{ r }] = await as<{ r: { booking_ids: string[] } }>(db, user(u), `select request_rental($1, $2, false, 'x', null, 3, false, true) r`, [s, plus(s, 60)]);
+      const id = r.booking_ids[0];
+      const [{ c }] = await as<{ c: { payment_id: string } }>(db, user(u), `select create_rental_checkout($1, $2, 'square') c`, [r.booking_ids, randomUUID()]);
+      await as(db, service, `select fulfill_payment($1, 'square', 'pi_mover', $2, 2500, 'eur')`, [c.payment_id, `evt_${randomUUID()}`]);
+      const fee = async () => (await as<{ f: number }>(db, user(u), `select rental_move_fee($1) f`, [id]))[0].f;
+      expect(await fee()).toBe(0);                                   // 10 weeks away: free
+      const free = await at(10, 4, '10:00');
+      await as(db, user(u), `select reschedule_rental($1, $2)`, [id, free]);
+
+      await db.query(`update rental_bookings set starts_at = now() + interval '3 days', ends_at = now() + interval '3 days 1 hour' where id = $1`, [id]);
+      expect(await fee()).toBe(1250);                                 // 3 days away: 50%
+      const target = await at(11, 4, '10:00');
+      await expectError(as(db, user(u), `select reschedule_rental($1, $2)`, [id, target]), 'rental_move_fee_required');
+      const [{ m }] = await as<{ m: { move_id: string; fee_cents: number } }>(db, user(u), `select request_rental_move($1, $2) m`, [id, target]);
+      expect(m.fee_cents).toBe(1250);
+      expect((await db.query(`select starts_at from rental_bookings where id = $1`, [id])).rows[0].starts_at.getTime()).not.toBe(new Date(target).getTime());
+      const [{ k }] = await as<{ k: { payment_id: string; amount_cents: number } }>(db, user(u), `select create_rental_move_checkout($1, $2, 'square') k`, [m.move_id, randomUUID()]);
+      expect(k.amount_cents).toBe(1250);
+      await as(db, service, `select fulfill_payment($1, 'square', 'pi_movefee', $2, 1250, 'eur')`, [k.payment_id, `evt_${randomUUID()}`]);
+      const moved = (await db.query(`select starts_at, status, total_cents from rental_bookings where id = $1`, [id])).rows[0];
+      expect(moved.starts_at.getTime()).toBe(new Date(target).getTime());
+      expect(moved.status).toBe('confirmed');
+      expect(moved.total_cents).toBe(2500);
+      expect((await db.query(`select status from rental_moves where id = $1`, [m.move_id])).rows[0].status).toBe('done');
+
+      await db.query(`update rental_bookings set starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' where id = $1`, [id]);
+      await expectError(as(db, user(u), `select request_rental_move($1, $2)`, [id, await at(12, 4, '10:00')]), 'rental_reschedule_too_late');
+
+      // Booked before the policy: moves stay free up to 24 hours before.
+      await db.query(`update rental_bookings set starts_at = now() + interval '3 days', ends_at = now() + interval '3 days 1 hour', created_at = (select refund_policy_from from rental_settings limit 1) - interval '1 day' where id = $1`, [id]);
+      expect(await fee()).toBe(0);
+      // Admins move for free any time.
+      await db.query(`update rental_bookings set created_at = now() where id = $1`, [id]);
+      await as(db, user(admin), `select reschedule_rental($1, $2)`, [id, await at(12, 5, '10:00')]);
+    });
+
     it('admins see a renter’s profile and full history, and can flag them', async () => {
       const u = await confirmedRenter('RentProfile');
       const s = await at(9, 3, '12:00');

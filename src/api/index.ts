@@ -149,8 +149,8 @@ export const api = {
     unwrap(await supabase.from('profiles').update(patch).eq('id', userId).select().single()) as Profile,
 
   paymentStatus: async (paymentId: string) =>
-    unwrap(await supabase.from('payments').select('id, kind, status, is_test, amount_cents, currency, failure_reason').eq('id', paymentId).maybeSingle()) as {
-      id: string; kind: 'membership' | 'ticket' | 'drop_in' | 'gift' | 'rental'; status: string; is_test: boolean; amount_cents: number; currency: string; failure_reason: string | null;
+    unwrap(await supabase.from('payments').select('id, kind, status, is_test, amount_cents, currency, failure_reason, plan_snapshot').eq('id', paymentId).maybeSingle()) as {
+      id: string; kind: 'membership' | 'ticket' | 'drop_in' | 'gift' | 'rental'; status: string; is_test: boolean; amount_cents: number; currency: string; failure_reason: string | null; plan_snapshot?: { plan_name?: string } | null;
     } | null,
 };
 

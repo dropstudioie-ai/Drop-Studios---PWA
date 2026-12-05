@@ -140,6 +140,8 @@ const MESSAGES: Record<string, string> = {
   rental_not_payable: 'This booking can’t be paid any more (it may have expired). Please book again.',
   rental_not_active: 'This booking is no longer active.',
   rental_reschedule_too_late: 'Bookings can be moved up to 24 hours before they start. Please contact the studio.',
+  rental_move_fee_required: 'Moving this booking now has a change fee. Please try again to see it.',
+  rental_move_is_free: 'This move is free: no fee to pay.',
   rental_needs_approval: 'That new time needs the studio’s approval. Please contact us to move it.',
   rental_rules_required: 'Please read and accept the house rules to book.',
   rental_invalid_addons: 'Please check the add-ons (the DJ can’t be longer than the booking; promotion is for parties).',

@@ -3,7 +3,7 @@ import { live } from './preview';
 import { unwrap } from '../api';
 
 export type RentalStatus = 'pending_approval' | 'awaiting_payment' | 'held' | 'confirmed' | 'cancelled' | 'declined' | 'expired' | 'released';
-export interface RentalSettings { dj_cents_per_hour: number; marketing_cents_per_week: number; house_rules: string; weekday_peak_cents: number; weekday_cents: number; saturday_cents: number; saturday_offer_cents: number; sunday_cents: number; party_cents: number; cleaning_fee_cents: number; open_from_min: number; open_to_min: number; max_weeks_ahead: number; hold_minutes: number; approval_hold_hours: number; refund_window_days: number; refund_percent: number }
+export interface RentalSettings { dj_cents_per_hour: number; marketing_cents_per_week: number; house_rules: string; weekday_peak_cents: number; weekday_cents: number; saturday_cents: number; saturday_offer_cents: number; sunday_cents: number; party_cents: number; cleaning_fee_cents: number; open_from_min: number; open_to_min: number; max_weeks_ahead: number; hold_minutes: number; approval_hold_hours: number; refund_window_days: number; refund_percent: number; move_free_days: number; move_fee_percent: number }
 export interface RentalQuote { addons_cents: number; dj_cents: number; marketing_cents: number; rent_cents: number; cleaning_cents: number; total_cents: number; minutes: number; lines: { rate_cents: number; minutes: number }[]; approval_reasons: string[] }
 export interface Busy { starts_at: string; ends_at: string; what: 'Drop class' | 'Booked' }
 export interface RentalBooking {
@@ -38,6 +38,8 @@ export const rentals = {
     unwrap(await live().rpc('request_rental', { p_start: o.start.toISOString(), p_end: o.end.toISOString(), p_party: o.party, p_purpose: o.purpose || null,
       p_group_name: o.group || null, p_people: o.people, p_recurring: o.recurring, p_accept_rules: true, p_dj_minutes: o.djMinutes, p_marketing_weeks: o.marketingWeeks })) as { booking_ids: string[]; needs_approval: boolean; reasons: string[]; total_cents: number; series_id: string | null },
   mine: async (userId: string) => unwrap(await supabase.from('rental_bookings').select('*').eq('user_id', userId).order('starts_at')) as RentalBooking[],
+  moveFee: async (id: string) => Number(unwrap(await supabase.rpc('rental_move_fee', { p_booking_id: id })) ?? 0),
+  requestMove: async (id: string, start: Date) => unwrap(await supabase.rpc('request_rental_move', { p_booking_id: id, p_new_start: start.toISOString() })) as { move_id: string; fee_cents: number },
   reschedule: async (id: string, start: Date) => unwrap(await supabase.rpc('reschedule_rental', { p_booking_id: id, p_new_start: start.toISOString() })),
   renter: async (userId: string) => unwrap(await supabase.rpc('admin_renter', { p_user_id: userId })) as RenterProfile,
   setRenterFlag: async (userId: string, note: string | null) => { unwrap(await supabase.rpc('admin_set_renter_flag', { p_user_id: userId, p_note: note })); },

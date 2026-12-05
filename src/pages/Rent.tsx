@@ -127,7 +127,7 @@ export default function Rent() {
         )}
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {[['⏱️', 'Minimum 1 hour, in 30-minute steps. Bookings that cross price times are charged by the half hour.'],
-            ['🔁', `Reschedule free up to 24 hours before. Cancel ${s?.refund_window_days ?? 30}+ days before for ${s?.refund_percent ?? 50}% back; under ${s?.refund_window_days ?? 30} days, no refund.`],
+            ['🔁', `Move your booking free ${s?.move_free_days ?? 7}+ days before, or for a ${s?.move_fee_percent ?? 50}% fee up to 24 hours before. Cancel ${s?.refund_window_days ?? 30}+ days before for ${s?.refund_percent ?? 50}% back; under ${s?.refund_window_days ?? 30} days, no refund.`],
             ['📅', 'Every week at the same time? Book month by month: next month’s slot is kept for you until the end of the month.'],
             ['✅', 'First booking, early mornings or late nights (outside 07:00–24:00), or more than 12 weeks ahead: we confirm before you pay.']].map(([e, t]) => (
             <p key={t} className="flex gap-3 rounded-2xl bg-brand-50 p-3 text-sm text-ink-soft"><span className="text-xl">{e}</span><span>{t}</span></p>
@@ -237,7 +237,7 @@ export default function Rent() {
                   <div className="mt-3 rounded-2xl bg-accent-50 p-3 text-sm">
                     <p className="font-bold">Cancellation policy</p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-soft">
-                      <li>Need another day? Move your booking for free, up to 24 hours before.</li>
+                      <li>Need another day? Moving is free {s?.move_free_days ?? 7} or more days before. Between {s?.move_free_days ?? 7} days and 24 hours before, it costs {s?.move_fee_percent ?? 50}% of the booking. Bookings can’t be moved in the last 24 hours.</li>
                       <li>Cancel {s?.refund_window_days ?? 30} or more days before: {s?.refund_percent ?? 50}% refund.</li>
                       <li>Cancel less than {s?.refund_window_days ?? 30} days before: no refund. Once you book, we turn other renters away for that time.</li>
                       <li>We ask for the reason when you cancel.</li>
