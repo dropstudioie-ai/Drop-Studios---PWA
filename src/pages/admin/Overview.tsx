@@ -12,6 +12,7 @@ import { ErrorNotice, Notice, PageSpinner, useToast } from '../../components/ui'
 import { Section, Table, Td } from './shared';
 import { useFocus } from '../../lib/focus';
 import { SurveyResults } from './SurveyResults';
+import { REVIEW_FROM } from '../../lib/yearReview';
 
 interface Analytics {
   revenue_cents: number;
@@ -40,6 +41,23 @@ function Stat({ label, value, note }: { label: string; value: string | null; not
   );
 }
 
+// Temporary: lets the team preview "Your Drop 2026" before it opens to members. Disappears when it opens.
+const SAMPLE_MEMBER = 'a68e49fc-c7a3-4d79-a8de-8b0246cd647c'; // the member with the most classes in 2026
+function YearReviewPreview() {
+  if (localDateKey(new Date()) >= REVIEW_FROM) return null;
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-ink p-4 text-white">
+      <span className="text-3xl">🎁</span>
+      <div className="min-w-[12rem] flex-1">
+        <p className="font-black">Preview “Your Drop 2026”</p>
+        <p className="text-sm text-white/70">Members see it from 20 December. Tap through to the last screen for the dancing video.</p>
+      </div>
+      <Link to={`/2026?user=${SAMPLE_MEMBER}`} className="btn-accent">See a top dancer’s</Link>
+      <Link to="/admin/customers" className="btn border-2 border-white/30 text-white hover:bg-white/10">Pick a member</Link>
+    </div>
+  );
+}
+
 export default function Overview() {
   const { canViewFinance } = useAuth();
   if (!canViewFinance) return <ManagerOverview />;
@@ -51,6 +69,7 @@ function ManagerOverview() {
     ['Instructors', '/admin/instructors'], ['Styles', '/admin/styles'], ['Audit log', '/admin/audit'], ['Settings', '/admin/settings']];
   return (
     <div>
+      <YearReviewPreview />
       <SurveyResults />
       <p className="max-w-2xl text-sm text-ink-soft">You’re a <strong>Manager</strong>: you can run classes, members, bookings and events. Sales, payments, refunds and earnings are only visible to full admins.</p>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -75,6 +94,7 @@ function SalesOverview() {
 
   return (
     <>
+      <YearReviewPreview />
       <SurveyResults />
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <label className="text-sm"><span className="label">From</span><input type="date" className="input" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
