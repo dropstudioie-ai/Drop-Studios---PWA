@@ -32,6 +32,8 @@
         "npm:@types/react@^19.3.0",
         "npm:@vitejs/plugin-react@^6.1.2",
         "npm:jsdom@^29.1.1",
+        "npm:jspdf@^4.2.1",
+        "npm:jsqr@^1.4.0",
         "npm:pg@^8.23.1",
         "npm:qrcode@^1.5.4",
         "npm:react-dom@^19.3.1",
