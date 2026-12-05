@@ -1856,6 +1856,35 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await db.query(`update bookings set status = 'cancelled' where id = any($1)`, [[r.r.booking_id, r1.r.booking_id]]); // keep later analytics tests clean
     });
 
+    it('year review: old-app history plus booked classes here, one per day and style; no-shows don’t count', async () => {
+      const t = await teacher('Reviewer');
+      const m = await createUser(db, 'Yearly Dancer');
+      const email = (await db.query(`select email from profiles where id = $1`, [m])).rows[0].email as string;
+      await db.query(`insert into year_review_history (email, class_date, style, instructor) values
+        (upper($1), '2026-03-03', 'FitDance', 'João Zublin'), ($1, '2026-03-10', 'FitDance', 'João Zublin'),
+        ($1, '2026-03-12', 'Heels', 'Talita Lima'), ($1, '2026-07-01', 'FitDance', 'João Zublin'),
+        ('someone.else@example.com', '2026-03-03', 'FitDance', 'João Zublin')`, [email]);
+      await buy(m, 'multi-5');
+      const s1 = await taughtBy(t.instructorId, -60 * 24 * 2, 'hip-hop');   // two days ago, booked (not checked in)
+      const s2 = await taughtBy(t.instructorId, -60 * 24 * 3, 'hip-hop');   // a no-show
+      const s3 = await taughtBy(t.instructorId, 60 * 24 * 2, 'hip-hop');    // still to come
+      for (const s of [s1, s2, s3]) await db.query(`insert into bookings (user_id, session_id, status) values ($1, $2, 'booked')`, [m, s]);
+      await db.query(`update bookings set status = 'no_show' where session_id = $1`, [s2]);
+      const year = Number((await db.query(`select extract(year from now() at time zone 'Europe/Dublin')::int y`)).rows[0].y);
+      const [{ r }] = await as<{ r: { classes: number; styles: { style: string; classes: number }[]; instructor: { name: string; classes: number }; first_name: string; top_percent: number; longest_streak_weeks: number } }>(db, user(m), `select my_year_review(2026) r`);
+      const expected = 4 + (year === 2026 ? 1 : 0);
+      expect(r.classes).toBe(expected);
+      expect(r.first_name).toBe('Yearly');
+      expect(r.styles[0]).toMatchObject({ style: 'FitDance', classes: 3 });
+      expect(r.instructor).toMatchObject({ name: 'João Zublin', classes: 3 });
+      expect(r.longest_streak_weeks).toBeGreaterThanOrEqual(2);
+      expect(r.top_percent).toBeGreaterThan(0);
+      await expectError(as(db, user(m), `select my_year_review(2026, $1)`, [admin]), 'forbidden');
+      const [{ a }] = await as<{ a: { classes: number } }>(db, user(admin), `select my_year_review(2026, $1) a`, [m]);
+      expect(a.classes).toBe(expected);
+      await db.query(`update bookings set status = 'cancelled' where user_id = $1`, [m]);
+    });
+
     it('instructors can only mark attendance in their own classes', async () => {
       const t = await teacher('Joao');
       const other = await teacher('Outro');

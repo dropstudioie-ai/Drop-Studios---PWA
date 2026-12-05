@@ -23,6 +23,7 @@ const Rent = lazy(() => import('./pages/Rent'));
 const AdminRentals = lazy(() => import('./pages/admin/Rentals'));
 const AdminCalendar = lazy(() => import('./pages/admin/Calendar'));
 const GetApp = lazy(() => import('./pages/GetApp'));
+const YearReview = lazy(() => import('./pages/YearReview'));
 const Teach = lazy(() => import('./pages/Teach'));
 const TeachProfile = lazy(() => import('./pages/TeachProfile'));
 const CheckInPage = lazy(() => import('./pages/CheckIn'));
@@ -93,6 +94,7 @@ export default function App() {
                 <Route path="checkout/cancelled" element={<CheckoutCancelled />} />
                 <Route path="checkout/:code" element={<RequireAuth><Checkout /></RequireAuth>} />
                 <Route path="account" element={<RequireAuth><Account /></RequireAuth>} />
+                <Route path="2026" element={<RequireAuth><YearReview /></RequireAuth>} />
                 <Route path="feedback/:id" element={<RequireAuth><FeedbackPage /></RequireAuth>} />
                 <Route path="checkin" element={<CheckInPage />} />
                 <Route path="scan" element={<RequireAuth><ScanPage /></RequireAuth>} />

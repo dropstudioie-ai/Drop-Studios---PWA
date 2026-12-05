@@ -1,6 +1,6 @@
 import { UNLIMITED_CLASSES, isUnlimited } from '../../domain/plans';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useFocus } from '../../lib/focus';
 import { endsOn } from '../../domain/subscription';
 import { adminMemberEmail, adminRefund, manageSubscription } from '../../lib/payments';
@@ -273,6 +273,7 @@ function CustomerDetail({ userId, onBack }: { userId: string; onBack: () => void
             <h2 className="truncate text-2xl font-black">{d.profile.full_name || d.profile.email}</h2>
             <p className="text-sm text-muted">Member since {fmt.date(d.profile.created_at)} · <span className="capitalize">{d.profile.role}</span></p>
           </div>
+          <Link className="btn-outline btn-sm w-full sm:w-auto" to={`/2026?user=${d.profile.id}`}>🎁 Their 2026</Link>
           <button className="btn-primary btn-sm w-full sm:w-auto" onClick={() => setEditing(true)}>Edit profile</button>
         </div>
         <dl className="grid gap-x-6 gap-y-3 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">

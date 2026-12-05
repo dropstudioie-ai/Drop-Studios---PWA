@@ -15,6 +15,7 @@ import StaffHome from './StaffHome';
 import { FeedbackPrompt } from './Feedback';
 import { MyBookings } from '../components/MyBookings';
 import { IntroUpgradeCard } from '../components/IntroUpgradeCard';
+import { YearReviewBanner } from '../components/YearReviewBanner';
 
 export default function Home() {
   const { isStaff } = useAuth();
@@ -58,6 +59,7 @@ function MemberHome() {
         </div>
       </section>
 
+      {session && <YearReviewBanner />}
       {session && <div className="container-page pt-6"><FeedbackPrompt /></div>}
       {session && <IntroUpgradeCard userId={session.user.id} />}
       {session && <ComeBackOffer userId={session.user.id} />}
