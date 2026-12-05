@@ -36,6 +36,7 @@ export function sessionImage(slug: string | null | undefined, instructorId: stri
 const CLASS_PHOTOS: Record<string, (number | [number, number])[]> = {
   fitdance: [26, 47, 39, 36, 28, 40, 27, 30, 45],
   reggaeton: [53, 55, 51],   // Humberto's class
+  commercial: [[87, 25], [88, 35], [89, 30], [90, 30], [91, 30], [92, 30], [93, 30], [94, 30], [95, 30], [96, 35]],   // Alex's class
   'hip-hop': [[61, 80], [58, 85], [60, 85], [63, 85], [57, 55], [66, 50], [68, 60], [70, 40], [71, 45], [69, 60], [72, 30], [73, 60]],   // Ana Souto's class
 };
 
