@@ -2834,4 +2834,28 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await expectError(as(db, user(admin), `select admin_rental_refund_info($1)`, [b]), 'nothing_to_refund');
     });
   });
+  describe('reminders to open the studio for rentals', () => {
+    it('day before and 2 hours before, only when no class is on just before', async () => {
+      const renter = await createUser(db, 'EarlyRenter');
+      // Other tests leave practice classes and rentals in the next day; this one needs an empty day.
+      await db.query(`update class_sessions set status = 'cancelled' where starts_at < now() + interval '26 hours' and ends_at > now() - interval '1 hour'`);
+      await db.query(`update rental_bookings set status = 'cancelled' where starts_at < now() + interval '26 hours' and ends_at > now()`);
+      const ins = (mins: number) => db.query(`insert into rental_bookings (user_id, starts_at, ends_at, status, rent_cents, total_cents, group_name)
+        values ($1, date_trunc('minute', now()) + make_interval(mins => $2), date_trunc('minute', now()) + make_interval(mins => $2 + 60), 'confirmed', 1, 1, 'Early crew') returning id`, [renter, mins]).then((r) => r.rows[0].id as string);
+      const tomorrow = await ins(23 * 60);
+      const soon = await ins(90);
+      const afterClass = await ins(10 * 60);
+      const style = (await db.query(`select id from dance_styles limit 1`)).rows[0].id;
+      await db.query(`insert into class_sessions (title, style_id, starts_at, ends_at, capacity)
+        select 'Before rental', $1, starts_at - interval '60 minutes', starts_at - interval '10 minutes', 10 from rental_bookings where id = $2`, [style, afterClass]);
+      await db.query(`select queue_rental_opening_alerts()`);
+      const rows = (await db.query(`select payload->>'booking_id' b, payload->>'phase' phase from notification_outbox where kind = 'rental_opening' and user_id = $1`, [admin])).rows;
+      expect(rows).toContainEqual({ b: tomorrow, phase: 'day_before' });
+      expect(rows).toContainEqual({ b: soon, phase: 'two_hours' });
+      expect(rows.some((r) => r.b === afterClass)).toBe(false);
+      await db.query(`select queue_rental_opening_alerts()`);
+      const again = (await db.query(`select count(*)::int n from notification_outbox where kind = 'rental_opening' and user_id = $3 and payload->>'booking_id' in ($1, $2)`, [tomorrow, soon, admin])).rows[0].n;
+      expect(again).toBe(rows.filter((r) => r.b === tomorrow || r.b === soon).length);
+    });
+  });
 });

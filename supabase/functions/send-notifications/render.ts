@@ -657,6 +657,32 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
     case 'studio_message':
       // A personal message from the studio to one person (written by an admin).
       return { subject: String(p.subject), text: `${hi}\n\n${p.body}\n\n${p.signoff ?? 'Drop Studios'}`, url: String(p.url ?? '/') };
+    case 'rental_opening': {
+      // Owner reminder: open the studio for a rental outside class times.
+      const t = (iso: unknown) => new Intl.DateTimeFormat('en-IE', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(String(iso)));
+      const dayKey = (iso: unknown) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(String(iso)));
+      const slot = `${t(p.starts_at)}–${t(p.ends_at)}`;
+      const who = String(p.who ?? 'A rental');
+      const lines = [
+        `${p.source === 'hire' ? 'Regular hire' : 'Rental'}: ${who}`,
+        `When: ${when(p.starts_at)}–${t(p.ends_at)}`,
+        p.renter && p.renter !== who ? `Booked by: ${p.renter}` : '',
+        p.phone ? `Phone: ${p.phone}` : '',
+        p.purpose ? `For: ${p.purpose}` : '',
+        p.people ? `People: ${p.people}` : '',
+      ].filter(Boolean).join('\n');
+      return p.phase === 'two_hours'
+        ? {
+          subject: `🔑 Open the studio at ${t(p.starts_at)}: ${who} (${slot})`,
+          text: `${hi}\n\nThe studio needs opening in about 2 hours. No class is on before this booking.\n\n${lines}\n\nDrop Studios`,
+          url: '/admin/rentals',
+        }
+        : {
+          subject: `🔑 ${dayKey(p.starts_at) === dayKey(new Date().toISOString()) ? 'Today' : 'Tomorrow'}: open the studio for ${who} at ${t(p.starts_at)}`,
+          text: `${hi}\n\nReminder: there's a booking outside class times, so someone needs to open the studio.\n\n${lines}\n\nYou'll get another reminder 2 hours before.\n\nDrop Studios`,
+          url: '/admin/rentals',
+        };
+    }
     case 'test_message':
       return {
         subject: 'Drop Studios: notifications are working ✅',
