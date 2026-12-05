@@ -5,6 +5,7 @@ import { useAsync } from '../lib/useAsync';
 import { fetchYearReview, MONTHS, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
 import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_SECONDS, VIDEO_W, type VideoAssets } from '../lib/yearReviewVideo';
 import { photoUrl } from '../lib/avatar';
+import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
 import { supabase } from '../lib/supabase';
 import { ErrorNotice, PageSpinner, Spinner, useToast } from '../components/ui';
 
@@ -23,6 +24,10 @@ export default function YearReviewPage() {
     const { data: p } = await supabase.from('profiles').select('avatar_path').eq('id', uid).maybeSingle();
     return photoUrl((p as { avatar_path?: string | null } | null)?.avatar_path);
   }, [uid]);
+  // …drawn as a cartoon: Claude picks the features from the photo once, then they're saved.
+  const cartoon = useAsync(() => (uid ? fetchCartoon(asUser) : Promise.resolve(null)), [uid]);
+  const ready = !photo.loading && !cartoon.loading;
+  const look = useMemo<Look>(() => (ready ? { photo: photo.data ?? null, cartoon: cartoon.data ?? null } : undefined), [ready, photo.data, cartoon.data]);
   if (!reviewOpen() && !isAdmin) {
     return (
       <div className="container-page max-w-lg py-16 text-center">
@@ -35,12 +40,17 @@ export default function YearReviewPage() {
   }
   if (data.loading && !data.data) return <PageSpinner />;
   if (data.error || !data.data) return <div className="container-page py-10"><ErrorNotice error={data.error ?? 'Could not load your year.'} /></div>;
-  return <Story r={data.data} photo={photo.data ?? null} />;
+  return <Story r={data.data} look={look} />;
 }
 
-export function Story({ r, photo = null }: { r: YearReview; photo?: string | null }) {
+/** How the dancer looks: undefined while it's still being worked out. */
+export type Look = { photo: string | null; cartoon: CartoonTraits | null } | undefined;
+
+const PLAIN: Look = { photo: null, cartoon: null };
+
+export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
   const navigate = useNavigate();
-  const slides = useMemo(() => buildSlides(r, photo), [r, photo]);
+  const slides = useMemo(() => buildSlides(r, look), [r, look]);
   const [i, setI] = useState(0);
   const last = i === slides.length - 1;
   useEffect(() => {
@@ -72,7 +82,7 @@ export function Story({ r, photo = null }: { r: YearReview; photo?: string | nul
 const Big = ({ children }: { children: ReactNode }) => <p className="text-[5.5rem] font-black leading-none text-accent-500">{children}</p>;
 const Kicker = ({ children }: { children: ReactNode }) => <p className="text-sm font-extrabold uppercase tracking-widest text-accent-400">{children}</p>;
 
-function buildSlides(r: YearReview, photo: string | null): ReactNode[] {
+function buildSlides(r: YearReview, look: Look): ReactNode[] {
   const name = r.first_name || 'you';
   if (r.classes === 0) {
     return [
@@ -146,7 +156,7 @@ function buildSlides(r: YearReview, photo: string | null): ReactNode[] {
       <p className="mt-6 text-sm text-white/70">Together, {r.studio_dancers} dancers took {r.studio_classes.toLocaleString('en-IE')} classes at Drop this year.</p>
     </div>,
   );
-  s.push(<ShareSlide key="share" r={r} photo={photo} />);
+  s.push(<ShareSlide key="share" r={r} look={look} />);
   return s;
 }
 
@@ -168,7 +178,7 @@ function YearVideo({ r, assets }: { r: YearReview; assets: VideoAssets }) {
   return <canvas ref={ref} width={VIDEO_W} height={VIDEO_H} className="h-full w-full" aria-label={`My ${r.year} at Drop, animated`} />;
 }
 
-function ShareSlide({ r, photo }: { r: YearReview; photo: string | null }) {
+function ShareSlide({ r, look }: { r: YearReview; look: Look }) {
   const toast = useToast();
   const [mode, setMode] = useState<'video' | 'image'>('video');
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -183,10 +193,10 @@ function ShareSlide({ r, photo }: { r: YearReview; photo: string | null }) {
     return () => { live = false; if (u) URL.revokeObjectURL(u); };
   }, [r, toast]);
   useEffect(() => {
-    let live = true; setVideo(null);
-    loadVideoAssets(photo, r.first_name || '?').then((a) => live && setAssets(a));
+    let live = true; setVideo(null); setAssets(null);
+    if (look) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon).then((a) => live && setAssets(a));
     return () => { live = false; };
-  }, [r, photo]);
+  }, [r, look]);
 
   const makeVideo = async () => {
     if (video) return video;

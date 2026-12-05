@@ -1885,6 +1885,15 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await db.query(`update bookings set status = 'cancelled' where user_id = $1`, [m]);
     });
 
+    it('cartoon avatars: members read their own, admins anyone\'s; nobody writes from the app', async () => {
+      const m = await createUser(db, 'Cartoon Dancer');
+      const other = await createUser(db, 'Other Dancer');
+      await db.query(`insert into cartoon_avatars (user_id, avatar_path, traits) values ($1, 'x.jpg', '{"skin":"brown"}'), ($2, 'y.jpg', null)`, [m, other]);
+      expect(await as(db, user(m), `select user_id from cartoon_avatars`)).toEqual([{ user_id: m }]);
+      expect((await as(db, user(admin), `select user_id from cartoon_avatars where user_id in ($1, $2)`, [m, other])).length).toBe(2);
+      await expectError(as(db, user(m), `update cartoon_avatars set traits = null where user_id = $1`, [m]), 'permission denied for table cartoon_avatars');
+    });
+
     it('instructors can only mark attendance in their own classes', async () => {
       const t = await teacher('Joao');
       const other = await teacher('Outro');

@@ -39,3 +39,6 @@ verify_jwt = true
 
 [functions.calendar-feed]
 verify_jwt = false
+
+[functions.year-avatar]
+verify_jwt = true

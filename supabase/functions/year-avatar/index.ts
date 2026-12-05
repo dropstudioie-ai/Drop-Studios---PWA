@@ -1,0 +1,67 @@
+// A member's cartoon avatar for "Your Drop 2026". Claude looks at their profile
+// photo once and picks cartoon features; the app draws the character. The answer
+// is saved with the photo it came from, so it's only asked again for a new photo.
+import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
+import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
+import { adminClient, corsHeaders, json, userClient } from '../_shared/http.ts';
+import { parseTraits, PROMPT, SCHEMA, type Traits } from './traits.ts';
+
+const MODEL = 'claude-opus-5-5';
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
+  if (req.method !== 'POST') return json(req, { error: 'method_not_allowed' }, 405);
+  const body = await req.json().catch(() => ({})) as { user_id?: string };
+
+  const supa = userClient(req);
+  const { data: auth } = await supa.auth.getUser();
+  if (!auth.user) return json(req, { error: 'not_authenticated' }, 401);
+  let uid = auth.user.id;
+  if (body.user_id && body.user_id !== uid) {
+    const { data: isAdmin } = await supa.rpc('is_admin');
+    if (!isAdmin) return json(req, { error: 'forbidden' }, 403);
+    uid = body.user_id;
+  }
+
+  const db = adminClient();
+  const { data: profile } = await db.from('profiles').select('avatar_path').eq('id', uid).maybeSingle();
+  const path = profile?.avatar_path as string | null | undefined;
+  if (!path) return json(req, { traits: null, reason: 'no_photo' });
+
+  const { data: saved } = await db.from('cartoon_avatars').select('avatar_path, traits').eq('user_id', uid).maybeSingle();
+  if (saved && saved.avatar_path === path) return json(req, { traits: saved.traits });
+
+  if (!Deno.env.get('ANTHROPIC_API_KEY')) return json(req, { error: 'not_configured' }, 503);
+  const { data: file, error } = await db.storage.from('avatars').download(path);
+  if (error || !file) return json(req, { error: 'photo_not_found' }, 404);
+  const type = file.type && file.type.startsWith('image/') ? file.type : 'image/jpeg';
+
+  let traits: Traits | null;
+  try {
+    traits = await describe(encodeBase64(new Uint8Array(await file.arrayBuffer())), type);
+  } catch (e) {
+    console.error('year-avatar failed', ((e as Error).message ?? String(e)).replace(/sk-ant-[\w-]+/g, '[key]'));
+    return json(req, { error: 'ai_unavailable' }, 502);
+  }
+  await db.from('cartoon_avatars').upsert({ user_id: uid, avatar_path: path, traits, created_at: new Date().toISOString() });
+  return json(req, { traits });
+});
+
+async function describe(b64: string, mediaType: string): Promise<Traits | null> {
+  const ws = Deno.env.get('ANTHROPIC_WORKSPACE_ID');
+  const client = new Anthropic(ws ? { defaultHeaders: { 'anthropic-workspace-id': ws } } : {});
+  const res = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 400,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: mediaType, data: b64 } },
+      { type: 'text', text: PROMPT },
+    ] }],
+  } as never) as unknown as Anthropic.Beta.BetaMessage;
+  if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') return null;
+  const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+  return parseTraits(JSON.parse(text));
+}

@@ -2,13 +2,15 @@
 // dancing to a 120 bpm beat while their achievements pop in. Drawn on a 1080×1920 canvas,
 // so the same frames play in the app and can be recorded as a video to share.
 import type { YearReview } from './yearReview';
+import { drawCartoonHead, shade, skinColour, type CartoonTraits } from './cartoonAvatar';
 
 export const VIDEO_W = 1080, VIDEO_H = 1920, VIDEO_SECONDS = 12;
 const BEAT = 0.5; // 120 bpm
 const ORANGE = '#ff7a00', BLUE = '#1f43e6', INK = '#0b1020', YELLOW = '#ffd23f';
 const HEAD = '"Archivo Variable", Archivo, "Inter Variable", sans-serif', BODY = '"Inter Variable", Inter, sans-serif';
 
-export interface VideoAssets { head: HTMLImageElement | null; initial: string; logo: HTMLImageElement | null }
+/** cartoon: features drawn as a cartoon head (made from their photo); else the photo itself, else their initial. */
+export interface VideoAssets { cartoon: CartoonTraits | null; head: HTMLImageElement | null; initial: string; logo: HTMLImageElement | null }
 
 const loadImg = async (src: string | null | undefined) => {
   if (!src) return null;
@@ -17,11 +19,11 @@ const loadImg = async (src: string | null | undefined) => {
   return img.naturalWidth ? img : null;
 };
 
-export async function loadVideoAssets(photo: string | null, name: string): Promise<VideoAssets> {
+export async function loadVideoAssets(photo: string | null, name: string, cartoon: CartoonTraits | null = null): Promise<VideoAssets> {
   await Promise.all([`900 200px ${HEAD}`, `800 44px ${BODY}`, `900 60px ${HEAD}`].map((f) => document.fonts.load(f).catch(() => null)));
   await document.fonts.ready;
-  const [head, logo] = await Promise.all([loadImg(photo), loadImg('/brand/drop-logo-white.svg')]);
-  return { head, logo, initial: (name.trim()[0] ?? '?').toUpperCase() };
+  const [head, logo] = await Promise.all([cartoon ? null : loadImg(photo), loadImg('/brand/drop-logo-white.svg')]);
+  return { cartoon, head, logo, initial: (name.trim()[0] ?? '?').toUpperCase() };
 }
 
 // ---------- the dancer ----------
@@ -93,6 +95,10 @@ function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
   // torso (leans from the hips)
   g.save(); g.rotate((p.lean * Math.PI) / 180);
   const neckY = -265;
+  if (a.cartoon) { // long hair hangs behind the body
+    g.save(); g.translate(0, neckY - 126); g.rotate((p.head * Math.PI) / 180); g.scale(1.12, 1.12); drawCartoonHead(g, a.cartoon, t, pulse, p.lean / 9, 'back'); g.restore();
+  }
+  if (a.cartoon) { const sk = skinColour(a.cartoon); g.fillStyle = sk; g.fillRect(-34, neckY - 60, 68, 80); g.fillStyle = shade(sk, -0.2); g.fillRect(-34, neckY - 6, 68, 14); }
   g.fillStyle = ORANGE;
   g.beginPath();
   g.moveTo(-118, neckY + 30); g.quadraticCurveTo(0, neckY - 6, 118, neckY + 30);
@@ -107,6 +113,13 @@ function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
     limb([sh, el, hand], 52, '#e06400'); // long sleeves, a shade darker than the shirt
     g.fillStyle = '#fff'; g.beginPath(); g.arc(hand[0], hand[1], 34, 0, Math.PI * 2); g.fill(); // cartoon gloves
     g.strokeStyle = 'rgba(11,16,32,0.25)'; g.lineWidth = 4; g.stroke();
+  }
+  if (a.cartoon) {
+    // cartoon head inspired by their photo
+    g.save(); g.translate(0, neckY - 126); g.rotate((p.head * Math.PI) / 180); g.scale(1.12, 1.12);
+    drawCartoonHead(g, a.cartoon, t, pulse, p.lean / 9, 'front');
+    g.restore(); g.restore(); g.restore();
+    return;
   }
   // head: the member's photo in an orange ring
   const R = 150;
