@@ -135,8 +135,8 @@ function fit(g: CanvasRenderingContext2D, text: string, max: number, size: numbe
 }
 
 /** Share the image with the phone's share sheet (Instagram, WhatsApp…), or download it. */
-export async function shareYearReview(blob: Blob, year: number): Promise<'shared' | 'saved' | 'cancelled'> {
-  const file = new File([blob], `my-${year}-at-drop.png`, { type: 'image/png' });
+export async function shareYearReview(blob: Blob, year: number, ext = 'png'): Promise<'shared' | 'saved' | 'cancelled'> {
+  const file = new File([blob], `my-${year}-at-drop.${ext}`, { type: blob.type || 'image/png' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try { await nav.share({ files: [file], title: `My ${year} at Drop`, text: `My ${year} at Drop Studios 💃 dropstudios.ie` }); return 'shared'; }

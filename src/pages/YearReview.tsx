@@ -1,18 +1,28 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useAsync } from '../lib/useAsync';
 import { fetchYearReview, MONTHS, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
+import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_SECONDS, VIDEO_W, type VideoAssets } from '../lib/yearReviewVideo';
+import { photoUrl } from '../lib/avatar';
+import { supabase } from '../lib/supabase';
 import { ErrorNotice, PageSpinner, Spinner, useToast } from '../components/ui';
 
 const fmtDate = (iso: string) => new Intl.DateTimeFormat('en-IE', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 
 /** "Your Drop 2026": tap-through story screens, ending with an image to share or save. */
 export default function YearReviewPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, session } = useAuth();
   const [params] = useSearchParams();
   const asUser = isAdmin ? params.get('user') ?? undefined : undefined; // admins can preview anyone's
   const data = useAsync(() => fetchYearReview(asUser), [asUser]);
+  const uid = asUser ?? session?.user.id;
+  // Their profile photo becomes the dancer's head in the video.
+  const photo = useAsync(async () => {
+    if (!uid) return null;
+    const { data: p } = await supabase.from('profiles').select('avatar_path').eq('id', uid).maybeSingle();
+    return photoUrl((p as { avatar_path?: string | null } | null)?.avatar_path);
+  }, [uid]);
   if (!reviewOpen() && !isAdmin) {
     return (
       <div className="container-page max-w-lg py-16 text-center">
@@ -25,12 +35,12 @@ export default function YearReviewPage() {
   }
   if (data.loading && !data.data) return <PageSpinner />;
   if (data.error || !data.data) return <div className="container-page py-10"><ErrorNotice error={data.error ?? 'Could not load your year.'} /></div>;
-  return <Story r={data.data} />;
+  return <Story r={data.data} photo={photo.data ?? null} />;
 }
 
-export function Story({ r }: { r: YearReview }) {
+export function Story({ r, photo = null }: { r: YearReview; photo?: string | null }) {
   const navigate = useNavigate();
-  const slides = useMemo(() => buildSlides(r), [r]);
+  const slides = useMemo(() => buildSlides(r, photo), [r, photo]);
   const [i, setI] = useState(0);
   const last = i === slides.length - 1;
   useEffect(() => {
@@ -62,7 +72,7 @@ export function Story({ r }: { r: YearReview }) {
 const Big = ({ children }: { children: ReactNode }) => <p className="text-[5.5rem] font-black leading-none text-accent-500">{children}</p>;
 const Kicker = ({ children }: { children: ReactNode }) => <p className="text-sm font-extrabold uppercase tracking-widest text-accent-400">{children}</p>;
 
-function buildSlides(r: YearReview): ReactNode[] {
+function buildSlides(r: YearReview, photo: string | null): ReactNode[] {
   const name = r.first_name || 'you';
   if (r.classes === 0) {
     return [
@@ -136,7 +146,7 @@ function buildSlides(r: YearReview): ReactNode[] {
       <p className="mt-6 text-sm text-white/70">Together, {r.studio_dancers} dancers took {r.studio_classes.toLocaleString('en-IE')} classes at Drop this year.</p>
     </div>,
   );
-  s.push(<ShareSlide key="share" r={r} />);
+  s.push(<ShareSlide key="share" r={r} photo={photo} />);
   return s;
 }
 
@@ -144,29 +154,87 @@ const Moment = ({ emoji, title, text }: { emoji: string; title: string; text: st
   <li className="flex gap-3"><span className="text-3xl">{emoji}</span><span><span className="block text-sm font-bold uppercase tracking-wide text-white/60">{title}</span><span className="text-xl font-black">{text}</span></span></li>
 );
 
-function ShareSlide({ r }: { r: YearReview }) {
+/** Plays the dancing-avatar animation on a loop, scaled down to fit the screen. */
+function YearVideo({ r, assets }: { r: YearReview; assets: VideoAssets }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d'); if (!g) return;
+    const tl = makeTimeline(r);
+    const start = performance.now(); let raf = 0;
+    const tick = () => { drawFrame(g, ((performance.now() - start) / 1000) % VIDEO_SECONDS, r, assets, tl); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [r, assets]);
+  return <canvas ref={ref} width={VIDEO_W} height={VIDEO_H} className="h-full w-full" aria-label={`My ${r.year} at Drop, animated`} />;
+}
+
+function ShareSlide({ r, photo }: { r: YearReview; photo: string | null }) {
   const toast = useToast();
+  const [mode, setMode] = useState<'video' | 'image'>('video');
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const [assets, setAssets] = useState<VideoAssets | null>(null);
+  const [video, setVideo] = useState<{ blob: Blob; ext: string } | null>(null);
+  const [rec, setRec] = useState<number | null>(null); // recording progress, 0–1
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true; let u: string | null = null;
     renderYearReview(r).then((b) => { if (!live) return; setBlob(b); u = URL.createObjectURL(b); setUrl(u); }).catch(() => toast('Could not make your image', 'error'));
     return () => { live = false; if (u) URL.revokeObjectURL(u); };
   }, [r, toast]);
+  useEffect(() => {
+    let live = true; setVideo(null);
+    loadVideoAssets(photo, r.first_name || '?').then((a) => live && setAssets(a));
+    return () => { live = false; };
+  }, [r, photo]);
+
+  const makeVideo = async () => {
+    if (video) return video;
+    if (!assets) return null;
+    setRec(0);
+    try { const v = await recordYearVideo(r, assets, setRec); setVideo(v); return v; }
+    catch (e) { toast((e as Error).message || 'Could not make your video', 'error'); return null; }
+    finally { setRec(null); }
+  };
+  const share = async () => {
+    setBusy(true);
+    try {
+      if (mode === 'image') { if (!blob) return; const res = await shareYearReview(blob, r.year); if (res === 'saved') toast('Image saved: post it to your Story and tag Drop!'); return; }
+      // Phones only open the share sheet straight after a tap, so making the video and sharing it are two taps.
+      if (!video) { if (await makeVideo()) toast('Your video is ready! Tap Share to post it.'); return; }
+      const res = await shareYearReview(video.blob, r.year, video.ext); if (res === 'saved') toast('Video saved: post it to your Story and tag Drop!');
+    } finally { setBusy(false); }
+  };
+  const save = async () => {
+    if (mode === 'image') { if (blob) saveBlob(blob, `my-${r.year}-at-drop.png`); return; }
+    setBusy(true);
+    try { const v = await makeVideo(); if (v) saveBlob(v.blob, `my-${r.year}-at-drop.${v.ext}`); } finally { setBusy(false); }
+  };
+  const ready = mode === 'image' ? Boolean(blob) : Boolean(assets);
   return (
     <div className="flex flex-col items-center">
       <Kicker>Share your year</Kicker>
-      <div className="mt-3 w-full max-w-[16rem] overflow-hidden rounded-2xl shadow-2xl" style={{ aspectRatio: '9 / 16' }}>
-        {url ? <img src={url} alt={`My ${r.year} at Drop`} className="h-full w-full" /> : <div className="flex h-full items-center justify-center bg-white/5"><Spinner /></div>}
+      <div className="mt-3 flex rounded-full bg-white/10 p-1 text-sm font-bold" role="tablist">
+        {(['video', 'image'] as const).map((m) => (
+          <button key={m} role="tab" aria-selected={mode === m} disabled={busy} className={`rounded-full px-4 py-1.5 ${mode === m ? 'bg-white text-ink' : 'text-white/80'}`} onClick={() => setMode(m)}>
+            {m === 'video' ? '🕺 Video' : '🖼️ Image'}
+          </button>
+        ))}
+      </div>
+      <div className="relative mt-3 w-full max-w-[15rem] overflow-hidden rounded-2xl shadow-2xl" style={{ aspectRatio: '9 / 16' }}>
+        {mode === 'video'
+          ? (assets ? <YearVideo r={r} assets={assets} /> : <div className="flex h-full items-center justify-center bg-white/5"><Spinner /></div>)
+          : (url ? <img src={url} alt={`My ${r.year} at Drop`} className="h-full w-full" /> : <div className="flex h-full items-center justify-center bg-white/5"><Spinner /></div>)}
+        {rec !== null && (
+          <div className="absolute inset-x-0 bottom-0 bg-black/70 p-3 text-center text-xs font-bold">
+            Making your video… {Math.round(rec * 100)}%
+            <span className="mt-1.5 block h-1.5 rounded-full bg-white/20"><span className="block h-full rounded-full bg-accent-500" style={{ width: `${rec * 100}%` }} /></span>
+          </div>
+        )}
       </div>
       <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
-        <button className="btn-accent text-lg" disabled={!blob || busy} onClick={async () => {
-          if (!blob) return; setBusy(true);
-          try { const res = await shareYearReview(blob, r.year); if (res === 'saved') toast('Image saved: post it to your Story and tag Drop!'); }
-          finally { setBusy(false); }
-        }}>{busy && <Spinner />}Share to Instagram & more</button>
-        <button className="btn border-2 border-white/30 text-white hover:bg-white/10" disabled={!blob} onClick={() => blob && saveBlob(blob, `my-${r.year}-at-drop.png`)}>Save image</button>
+        <button className="btn-accent text-lg" disabled={!ready || busy} onClick={share}>{busy && <Spinner />}{mode === 'video' && !video ? '🎬 Make my video' : 'Share to Instagram & more'}</button>
+        <button className="btn border-2 border-white/30 text-white hover:bg-white/10" disabled={!ready || busy} onClick={save}>Save {mode}</button>
         <Link to="/timetable" className="mt-2 text-center text-sm font-semibold text-accent-400">Book your first class of {r.year + 1} →</Link>
       </div>
     </div>
