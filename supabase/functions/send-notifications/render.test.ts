@@ -325,3 +325,15 @@ Deno.test('intro finished: one-tap monthly plan links, then a follow-up the next
   assertStringIncludes(b.text, 'Yesterday was your last intro class');
   assertStringIncludes(b.text, '/checkout/multi-5');
 });
+
+Deno.test('rental_opening: day before and two hours before', () => {
+  const payload = { source: 'rental', who: 'Reggaeton workshop', renter: 'Luis Olaya', phone: '0871234567', purpose: 'Class', people: 20,
+    starts_at: '2026-12-26T18:00:00Z', ends_at: '2026-12-26T19:30:00Z' };
+  const before = render({ kind: 'rental_opening', full_name: 'Drop Admin', payload: { ...payload, phase: 'day_before' } })!;
+  assertStringIncludes(before.subject, 'open the studio for Reggaeton workshop at 18:00');
+  assertStringIncludes(before.text, 'Booked by: Luis Olaya');
+  assertStringIncludes(before.text, 'Phone: 0871234567');
+  const soon = render({ kind: 'rental_opening', full_name: 'Drop Admin', payload: { ...payload, phase: 'two_hours' } })!;
+  assertEquals(soon.subject, '🔑 Open the studio at 18:00: Reggaeton workshop (18:00–19:30)');
+  assertEquals(soon.url, '/admin/rentals');
+});
