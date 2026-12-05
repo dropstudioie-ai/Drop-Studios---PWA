@@ -1838,6 +1838,21 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await expectError(as(db, user(m), `select staff_find_members('walk')`), 'forbidden');
     });
 
+    it('admins can book a member who forgot, after the class, and they are checked in', async () => {
+      const t = await teacher('Forgot');
+      const past = await taughtBy(t.instructorId, -120, 'fitdance'); // ended an hour ago
+      const old = await taughtBy(t.instructorId, -20 * 24 * 60, 'fitdance');
+      const m = await createUser(db, 'Forgetful');
+      await buy(m, 'multi-5');
+      await expectError(as(db, user(t.uid), `select staff_book_member($1, $2)`, [past, m]), 'session_started');
+      const [r] = await as<{ r: { booking_id: string; classes_remaining: number; attended: boolean } }>(db, user(admin), `select staff_book_member($1, $2) as r`, [past, m]);
+      expect(r.r.attended).toBe(true);
+      expect(r.r.classes_remaining).toBe(4);
+      expect((await db.query(`select status from bookings where id = $1`, [r.r.booking_id])).rows[0].status).toBe('attended');
+      await expectError(as(db, user(admin), `select staff_book_member($1, $2)`, [old, m]), 'session_started');
+      await db.query(`update bookings set status = 'cancelled' where id = $1`, [r.r.booking_id]); // keep later analytics tests clean
+    });
+
     it('instructors can only mark attendance in their own classes', async () => {
       const t = await teacher('Joao');
       const other = await teacher('Outro');

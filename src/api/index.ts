@@ -57,7 +57,7 @@ export const api = {
   findMembers: async (query: string) =>
     unwrap(await supabase.rpc('staff_find_members', { p_query: query })) as MemberMatch[],
   staffBook: async (sessionId: string, userId: string) =>
-    unwrap(await supabase.rpc('staff_book_member', { p_session_id: sessionId, p_user_id: userId })) as { booking_id: string; classes_remaining: number },
+    unwrap(await supabase.rpc('staff_book_member', { p_session_id: sessionId, p_user_id: userId })) as { booking_id: string; classes_remaining: number; attended?: boolean },
   photoRequirementMet: async () => Boolean(unwrap(await supabase.rpc('has_profile_photo'))),
   friendOffer: async (sessionId: string) =>
     Boolean(unwrap(await supabase.rpc('friend_offer', { p_session_id: sessionId }))),
@@ -74,7 +74,7 @@ export const api = {
   myUpcoming: async () => unwrap(await supabase.rpc('my_upcoming_bookings')) as UpcomingBooking[],
   /** Book for me and friends (1 class credit each). */
   bookWithGuests: async (sessionId: string, membershipId: string | null, names: string[]) =>
-    unwrap(await live().rpc('book_class_with_guests', { p_session_id: sessionId, p_membership_id: membershipId, p_guest_names: names })) as { booking_id: string; classes_remaining: number },
+    unwrap(await live().rpc('book_class_with_guests', { p_session_id: sessionId, p_membership_id: membershipId, p_guest_names: names })) as { booking_id: string; classes_remaining: number; attended?: boolean },
   addGuests: async (bookingId: string, names: string[]) =>
     unwrap(await live().rpc('add_guests', { p_booking_id: bookingId, p_guest_names: names })) as { classes_remaining: number },
   cancelGuest: async (guestId: string) =>

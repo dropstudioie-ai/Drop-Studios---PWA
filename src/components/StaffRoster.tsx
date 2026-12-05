@@ -173,8 +173,8 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
             </section>
           ))}
 
-          {r.status === 'scheduled' && new Date(r.ends_at) > new Date() && (
-            <AddMember sessionId={sessionId} onAdded={() => { void roster.reload(); onChanged?.(); }} />
+          {r.status === 'scheduled' && (new Date(r.ends_at) > new Date() || (isAdmin && Date.now() - new Date(r.ends_at).getTime() < 14 * 86_400_000)) && (
+            <AddMember sessionId={sessionId} started={started && new Date(r.starts_at) <= new Date()} onAdded={() => { void roster.reload(); onChanged?.(); }} />
           )}
         </div>
       )}
@@ -188,7 +188,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
 }
 
 /** Search a member and book them into this class with their membership. */
-function AddMember({ sessionId, onAdded }: { sessionId: string; onAdded: () => void }) {
+function AddMember({ sessionId, started, onAdded }: { sessionId: string; started: boolean; onAdded: () => void }) {
   const toast = useToast();
   const [q, setQ] = useState('');
   const [results, setResults] = useState<MemberMatch[]>([]);
@@ -215,7 +215,7 @@ function AddMember({ sessionId, onAdded }: { sessionId: string; onAdded: () => v
     setError(null);
     try {
       const res = await api.staffBook(sessionId, m.id);
-      toast(`${m.full_name} booked in · ${isUnlimited(res.classes_remaining) ? 'unlimited plan' : `${res.classes_remaining} ${res.classes_remaining === 1 ? 'class' : 'classes'} left`}.`);
+      toast(`${m.full_name} ${res.attended ? 'booked and checked in' : 'booked in'} · ${isUnlimited(res.classes_remaining) ? 'unlimited plan' : `${res.classes_remaining} ${res.classes_remaining === 1 ? 'class' : 'classes'} left`}.`);
       setQ('');
       onAdded();
     } catch (e) {
@@ -227,8 +227,8 @@ function AddMember({ sessionId, onAdded }: { sessionId: string; onAdded: () => v
 
   return (
     <section className="rounded-2xl border border-line p-4">
-      <h3 className="font-bold">Add a member</h3>
-      <p className="text-xs text-muted">Uses one class from their membership, as if they booked themselves.</p>
+      <h3 className="font-bold">Book a member</h3>
+      <p className="text-xs text-muted">For someone who forgot to book. Uses one class from their membership, as if they booked themselves{started ? ', and checks them in' : ''}.</p>
       <input className="input mt-3" placeholder="Search by name, email or mobile" value={q} onChange={(e) => setQ(e.target.value)} />
       {error && <div className="mt-3"><ErrorNotice error={error} /></div>}
       <ul className="mt-2 divide-y divide-line">
