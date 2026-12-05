@@ -30,6 +30,7 @@ function Request({ r, count, onDone }: { r: AdminRental; count: number; onDone: 
     <li className="card border-2 border-accent-500 p-4">
       <p className="font-bold">{r.group_name ?? r.renter} · {when(r.starts_at, r.ends_at)}{r.series ? ` · weekly (${count} dates this month)` : ''}{r.is_party ? ' · 🎉 party' : ''}</p>
       <p className="text-sm">{r.renter} · {r.renter_email}{r.renter_phone ? ` · ${r.renter_phone}` : ''}</p>
+      {r.renter_note && <p className="mt-1 rounded-xl bg-danger/10 p-2 text-sm font-semibold text-danger">🚩 {r.renter_note}</p>}
       <p className="text-sm text-muted">{r.purpose ?? 'No purpose given'}{r.people ? ` · ${r.people} people` : ''} · {euro(r.total_cents)}{r.series ? ' per date' : ''}</p>
       <p className="mt-1 text-sm font-semibold text-accent-600">Needs you because: {r.reasons.map((x) => REASON_LABEL[x] ?? x).join(', ')}</p>
       <input className="input mt-2" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for them (e.g. house rules, key pickup)" />
@@ -234,7 +235,7 @@ export default function AdminRentals() {
             {upcoming.map((r) => (
               <li key={r.booking_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{when(r.starts_at, r.ends_at)}</strong> · {r.group_name ?? r.renter}{r.is_party ? ' 🎉' : ''}{r.series ? ' · weekly' : ''}
-                  <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · {r.renter}{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span></span>
+                  <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · {r.renter}{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span>{r.renter_note && <span className="block text-xs font-semibold text-danger">🚩 {r.renter_note}</span>}</span>
                 <span className="flex gap-1">
                 <button className="btn-ghost btn-sm" onClick={() => setMoving(moving === r.booking_id ? null : r.booking_id)}>Move</button>
                 <button className="btn-ghost btn-sm text-danger" disabled={busy === r.booking_id} onClick={async () => {

@@ -127,7 +127,7 @@ export default function Rent() {
         )}
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {[['⏱️', 'Minimum 1 hour, in 30-minute steps. Bookings that cross price times are charged by the half hour.'],
-            ['🔁', 'Reschedule up to 24 hours before. Full refund if you cancel at least 7 days before.'],
+            ['🔁', `Reschedule up to 24 hours before. Cancel ${s?.full_refund_days ?? 14}+ days before for a full refund, ${s?.half_refund_days ?? 7}–${(s?.full_refund_days ?? 14) - 1} days before for 50%. No refund under ${s?.half_refund_days ?? 7} days.`],
             ['📅', 'Every week at the same time? Book month by month: next month’s slot is kept for you until the end of the month.'],
             ['✅', 'First booking, early mornings or late nights (outside 07:00–24:00), or more than 12 weeks ahead: we confirm before you pay.']].map(([e, t]) => (
             <p key={t} className="flex gap-3 rounded-2xl bg-brand-50 p-3 text-sm text-ink-soft"><span className="text-xl">{e}</span><span>{t}</span></p>

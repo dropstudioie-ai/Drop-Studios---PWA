@@ -531,7 +531,7 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
     case 'rental_confirmed':
       return {
         subject: `🎉 Studio booked: ${slot(p.starts_at, p.ends_at)}`,
-        text: `${hi}\n\nYou're booked! Drop Studios, 13 Sackville Place, Dublin 1.\n\n${slot(p.starts_at, p.ends_at)}${Number(p.occurrences) > 1 ? ` + ${Number(p.occurrences) - 1} more date${Number(p.occurrences) > 2 ? 's' : ''}` : ''}\nPaid: ${eur(p.paid_cents)}${addons(p)}${p.access_code ? `\n\n🔑 Front door code: ${p.access_code}\nPlease keep the front door closed at all times, for everyone's safety.` : ''}${p.house_rules ? `\n\nHouse rules:\n${String(p.house_rules).split('\n').map((r) => `• ${r}`).join('\n')}` : ''}\n\nYou can reschedule up to 24 hours before, and cancel with a full refund up to 7 days before, in the app:\n${site()}/account#rentals${p.invoice ? `\n\n🧾 Your invoice (${(p.invoice as { invoice_no?: string }).invoice_no}) is attached. Need your business name or VAT number on it? Add them under “Business details for invoices” in the app, then download it again from Payments & receipts.` : ''}\n\nDrop Studios`,
+        text: `${hi}\n\nYou're booked! Drop Studios, 13 Sackville Place, Dublin 1.\n\n${slot(p.starts_at, p.ends_at)}${Number(p.occurrences) > 1 ? ` + ${Number(p.occurrences) - 1} more date${Number(p.occurrences) > 2 ? 's' : ''}` : ''}\nPaid: ${eur(p.paid_cents)}${addons(p)}${p.access_code ? `\n\n🔑 Front door code: ${p.access_code}\nPlease keep the front door closed at all times, for everyone's safety.` : ''}${p.house_rules ? `\n\nHouse rules:\n${String(p.house_rules).split('\n').map((r) => `• ${r}`).join('\n')}` : ''}\n\nYou can reschedule up to 24 hours before, and cancel in the app (full refund 14+ days before, 50% 7–13 days before, no refund under 7 days):\n${site()}/account#rentals${p.invoice ? `\n\n🧾 Your invoice (${(p.invoice as { invoice_no?: string }).invoice_no}) is attached. Need your business name or VAT number on it? Add them under “Business details for invoices” in the app, then download it again from Payments & receipts.` : ''}\n\nDrop Studios`,
         url: '/account#rentals',
       };
     case 'rental_booked':
@@ -567,11 +567,11 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
     case 'rental_cancelled':
       return p.owner ? {
         subject: `Studio rental cancelled: ${p.group_name ?? p.renter}, ${slot(p.starts_at, p.ends_at)}`,
-        text: `${hi}\n\n${p.renter} cancelled their studio booking for ${slot(p.starts_at, p.ends_at)}. ${Number(p.refund_cents) ? `Refund due: ${eur(p.refund_cents)}. It isn't sent until you press Refund now in Admin → Overview → Rental refunds:\n${site()}/admin#rental-refunds\n` : 'No refund (less than 7 days before, or not paid).'} The time is free again.\n\nDrop Studios`,
+        text: `${hi}\n\n${p.renter} cancelled their studio booking for ${slot(p.starts_at, p.ends_at)}. ${Number(p.refund_cents) ? `Refund due: ${eur(p.refund_cents)}. It isn't sent until you press Refund now in Admin → Overview → Rental refunds:\n${site()}/admin#rental-refunds\n` : 'No refund (too close to the date under the cancellation policy, or not paid).'} The time is free again.\n\nDrop Studios`,
         url: '/admin/rentals',
       } : {
         subject: `Your studio booking is cancelled`,
-        text: `${hi}\n\nYour studio booking for ${slot(p.starts_at, p.ends_at)} is cancelled. ${Number(p.refund_cents) ? `You'll get a refund of ${eur(p.refund_cents)} to your card. We'll email you when it's sent; it usually shows within 5–10 working days after that.` : 'As it was less than 7 days before (or not paid), there is no refund.'}\n\nDrop Studios`,
+        text: `${hi}\n\nYour studio booking for ${slot(p.starts_at, p.ends_at)} is cancelled. ${Number(p.refund_cents) ? `You'll get a refund of ${eur(p.refund_cents)} to your card. We'll email you when it's sent; it usually shows within 5–10 working days after that.` : 'As it was too close to the date under our cancellation policy (or not paid), there is no refund.'}\n\nDrop Studios`,
         url: '/account#rentals',
       };
     case 'rental_rescheduled':

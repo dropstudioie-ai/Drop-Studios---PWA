@@ -60,6 +60,13 @@ export const adminRefund = (paymentId: string, amountCents: number, reason: stri
 export const adminMemberEmail = (userId: string, email: string) =>
   invoke<{ ok: boolean; email: string }>('admin-member-email', { user_id: userId, email });
 
-/** A renter (or admin) cancels a studio booking; refunded to the card when it's 7+ days before (or the admin chooses). */
+/** What a renter would get back if they cancelled this studio booking now (the cancellation policy). */
+export const rentalRefundDue = async (bookingId: string): Promise<number> => {
+  const { data, error } = await supabase.rpc('rental_refund_due', { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+};
+
+/** A renter (or admin) cancels a studio booking; refunded under the cancellation policy (or as the admin chooses). */
 export const cancelRental = (bookingId: string, refund?: boolean) =>
   invoke<{ ok: boolean; refund_cents: number; refunded?: boolean }>('rental-cancel', { booking_id: bookingId, ...(typeof refund === 'boolean' ? { refund } : {}) });

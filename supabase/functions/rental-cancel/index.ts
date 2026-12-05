@@ -1,5 +1,5 @@
 // A renter (or an admin) cancels a studio rental. The database decides whether it's refunded
-// (7+ days before, or an admin's choice). An admin's cancellation sends the refund to Square;
+// (under the cancellation policy, or an admin's choice). An admin's cancellation sends the refund to Square;
 // a renter's leaves it pending until an admin sends it.
 import { adminClient, corsHeaders, dbErrorCode, json, userClient } from '../_shared/http.ts';
 import { refundPayment, squareConfig, squarePaymentIdFor } from '../_shared/squareApi.ts';

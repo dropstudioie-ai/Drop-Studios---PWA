@@ -1,6 +1,6 @@
 import { HALF_HOURS, rentals, STATUS_LABEL, toMinutes, type RentalBooking } from '../lib/rentals';
 import { ClassDoorCode } from '../components/ClassDoorCode';
-import { cancelRental, checkout } from '../lib/payments';
+import { cancelRental, checkout, rentalRefundDue } from '../lib/payments';
 import { messageFor } from '../domain/messages';
 import { downloadReceipt, myReceipts } from '../lib/receipts';
 import { gifts } from '../lib/gifts';
@@ -263,8 +263,12 @@ function StudioBookings({ uid }: { uid: string }) {
                   <span className="flex gap-2">
                     {hoursLeft >= 24 && b.status !== 'pending_approval' && <button className="btn-ghost btn-sm" onClick={() => { setMoving(b); setDay(localDateKey(new Date(b.starts_at))); setTime(hm(b.starts_at)); }}>Move</button>}
                     <button className="btn-ghost btn-sm text-danger" disabled={busy === b.id} onClick={async () => {
-                      const refund = b.status === 'confirmed' && hoursLeft >= 24 * 7;
-                      if (!confirm(b.status !== 'confirmed' ? 'Cancel this booking?' : refund ? `Cancel and get a full refund of ${formatPrice(b.total_cents, 'EUR')}?` : 'Cancel this booking? It’s less than 7 days away, so it can’t be refunded.')) return;
+                      const refund = b.status === 'confirmed' ? await rentalRefundDue(b.id).catch(() => null) : 0;
+                      if (!confirm(b.status !== 'confirmed' ? 'Cancel this booking?'
+                        : refund === null ? 'Cancel this booking? Any refund follows our cancellation policy.'
+                        : refund >= b.total_cents ? `Cancel and get a full refund of ${formatPrice(refund, 'EUR')}?`
+                        : refund > 0 ? `Cancel and get a 50% refund of ${formatPrice(refund, 'EUR')}? Full refunds are for cancellations 14+ days before.`
+                        : 'Cancel this booking? It’s too close to the date for a refund.')) return;
                       setBusy(b.id);
                       try { const r = await cancelRental(b.id); toast(r.refund_cents ? `Cancelled. ${formatPrice(r.refund_cents, 'EUR')} will be refunded to your card; we’ll email you when it’s sent.` : 'Booking cancelled.'); list.reload(); }
                       catch (e) { toast(messageFor((e as { code?: string }).code ?? (e as Error).message), 'error'); } finally { setBusy(null); }

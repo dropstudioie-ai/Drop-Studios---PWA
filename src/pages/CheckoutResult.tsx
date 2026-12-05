@@ -82,7 +82,7 @@ export function CheckoutSuccess() {
         <>
           <p className="text-5xl" aria-hidden="true">🏠</p>
           <h1 className="mt-4 text-3xl font-black">The studio is yours!</h1>
-          <p className="mt-2 text-ink-soft">Your booking is confirmed and we’ve emailed you the details. You can move it up to 24 hours before, or cancel with a full refund up to 7 days before.</p>
+          <p className="mt-2 text-ink-soft">Your booking is confirmed and we’ve emailed you the details. You can move it up to 24 hours before. Cancel 14+ days before for a full refund, or 7–13 days before for 50%.</p>
           {isTest && <div className="mt-4 text-left"><Notice tone="test"><strong>TEST purchase.</strong> No real payment was taken.</Notice></div>}
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center"><Link to="/account#rentals" className="btn-primary">My bookings</Link></div>
         </>
