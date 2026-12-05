@@ -235,7 +235,7 @@ export default function AdminRentals() {
             {upcoming.map((r) => (
               <li key={r.booking_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{when(r.starts_at, r.ends_at)}</strong> · {r.group_name ?? r.renter}{r.is_party ? ' 🎉' : ''}{r.series ? ' · weekly' : ''}
-                  <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · {r.renter}{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span>{r.renter_note && <span className="block text-xs font-semibold text-danger">🚩 {r.renter_note}</span>}</span>
+                  <span className="block text-xs text-muted">{STATUS_LABEL[r.status]} · {euro(r.total_cents)} · {r.renter}{r.renter_phone ? ` · ${r.renter_phone}` : ''}{r.purpose ? ` · ${r.purpose}` : ''}</span>{r.status === 'cancelled' && r.cancel_reason && <span className="block text-xs text-ink-soft">Why they cancelled: “{r.cancel_reason}”</span>}{r.renter_note && <span className="block text-xs font-semibold text-danger">🚩 {r.renter_note}</span>}</span>
                 <span className="flex gap-1">
                 <button className="btn-ghost btn-sm" onClick={() => setMoving(moving === r.booking_id ? null : r.booking_id)}>Move</button>
                 <button className="btn-ghost btn-sm text-danger" disabled={busy === r.booking_id} onClick={async () => {

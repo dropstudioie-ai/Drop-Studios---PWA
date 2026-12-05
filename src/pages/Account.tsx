@@ -221,6 +221,7 @@ function StudioBookings({ uid }: { uid: string }) {
   const list = useAsync(() => rentals.mine(uid), [uid]);
   const [busy, setBusy] = useState<string | null>(null);
   const [moving, setMoving] = useState<RentalBooking | null>(null);
+  const [cancelling, setCancelling] = useState<RentalBooking | null>(null);
   const [day, setDay] = useState(''); const [time, setTime] = useState('10:00');
   const now = Date.now();
   // An approval whose time to pay ran out: still payable while nobody else has booked the time.
@@ -263,14 +264,10 @@ function StudioBookings({ uid }: { uid: string }) {
                   <span className="flex gap-2">
                     {hoursLeft >= 24 && b.status !== 'pending_approval' && <button className="btn-ghost btn-sm" onClick={() => { setMoving(b); setDay(localDateKey(new Date(b.starts_at))); setTime(hm(b.starts_at)); }}>Move</button>}
                     <button className="btn-ghost btn-sm text-danger" disabled={busy === b.id} onClick={async () => {
-                      const refund = b.status === 'confirmed' ? await rentalRefundDue(b.id).catch(() => null) : 0;
-                      if (!confirm(b.status !== 'confirmed' ? 'Cancel this booking?'
-                        : refund === null ? 'Cancel this booking? Any refund follows our cancellation policy.'
-                        : refund >= b.total_cents ? `Cancel and get a full refund of ${formatPrice(refund, 'EUR')}?`
-                        : refund > 0 ? `Cancel and get a 50% refund of ${formatPrice(refund, 'EUR')}? Full refunds are for cancellations 14+ days before.`
-                        : 'Cancel this booking? It’s too close to the date for a refund.')) return;
+                      if (b.status === 'confirmed') { setCancelling(b); return; }
+                      if (!confirm('Cancel this booking?')) return;
                       setBusy(b.id);
-                      try { const r = await cancelRental(b.id); toast(r.refund_cents ? `Cancelled. ${formatPrice(r.refund_cents, 'EUR')} will be refunded to your card; we’ll email you when it’s sent.` : 'Booking cancelled.'); list.reload(); }
+                      try { await cancelRental(b.id); toast('Booking cancelled.'); list.reload(); }
                       catch (e) { toast(messageFor((e as { code?: string }).code ?? (e as Error).message), 'error'); } finally { setBusy(null); }
                     }}>Cancel</button>
                   </span>
@@ -293,6 +290,8 @@ function StudioBookings({ uid }: { uid: string }) {
           );
         })}
       </ul>
+      {cancelling && <RentalCancelSheet booking={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); list.reload(); }}
+        onMove={() => { const b = cancelling; setCancelling(null); setMoving(b); setDay(localDateKey(new Date(b.starts_at))); setTime(hm(b.starts_at)); }} />}
       <BusinessDetails userId={uid} />
     </section>
   );
@@ -446,6 +445,44 @@ function GiftsBought({ uid }: { uid: string }) {
         </ul>
       ) : <p className="mt-2 text-sm text-muted">A unique present for someone who loves to dance. Choose a pack and the day it arrives.</p>}
     </section>
+  );
+}
+
+/** Cancelling a paid studio booking: shows what comes back under the policy, suggests moving it instead, and asks why. */
+function RentalCancelSheet({ booking, onClose, onDone, onMove }: { booking: RentalBooking; onClose: () => void; onDone: () => void; onMove: () => void }) {
+  const toast = useToast();
+  const due = useAsync(() => rentalRefundDue(booking.id), [booking.id]);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canMove = new Date(booking.starts_at).getTime() - Date.now() >= 24 * 3600e3;
+  const refund = due.data ?? 0;
+  return (
+    <Sheet open onClose={onClose} title="Cancel your studio booking?">
+      {due.loading ? <div className="py-4 text-center"><Spinner /></div> : (
+        <Notice tone={refund > 0 ? 'info' : 'warn'}>
+          {refund >= booking.total_cents ? `You’ll get a full refund of ${formatPrice(refund, 'EUR')}.`
+            : refund > 0 ? `Under our cancellation policy you’ll get ${formatPrice(refund, 'EUR')} back (of ${formatPrice(booking.total_cents, 'EUR')}).`
+            : `Under our cancellation policy this booking is too close to the date for a refund. You paid ${formatPrice(booking.total_cents, 'EUR')}.`}
+        </Notice>
+      )}
+      {canMove && <p className="mt-3 text-sm text-ink-soft">Plans changed? You can <button type="button" className="font-semibold text-brand-600 underline" onClick={onMove}>move it to another day</button> for free instead.</p>}
+      <label className="mt-4 block text-sm font-semibold" htmlFor="rental-cancel-reason">Why are you cancelling? (required)</label>
+      <textarea id="rental-cancel-reason" className="input mt-1 min-h-24" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Please tell us what happened" />
+      {error && <div className="mt-3"><ErrorNotice error={error} /></div>}
+      <div className="mt-5 flex gap-2">
+        <button className="btn-ghost flex-1" onClick={onClose}>Keep it</button>
+        <button className="btn-danger flex-1" disabled={busy || reason.trim().length < 10} onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await cancelRental(booking.id, undefined, reason.trim());
+            toast(r.refund_cents ? `Cancelled. ${formatPrice(r.refund_cents, 'EUR')} will be refunded to your card; we’ll email you when it’s sent.` : 'Booking cancelled.');
+            onDone();
+          } catch (e) { setError(messageFor((e as { code?: string }).code ?? (e as Error).message)); setBusy(false); }
+        }}>{busy && <Spinner />}Cancel booking</button>
+      </div>
+      {reason.trim().length > 0 && reason.trim().length < 10 && <p className="mt-2 text-xs text-muted">A few more words, please.</p>}
+    </Sheet>
   );
 }
 

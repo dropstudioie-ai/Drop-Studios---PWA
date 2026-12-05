@@ -68,5 +68,5 @@ export const rentalRefundDue = async (bookingId: string): Promise<number> => {
 };
 
 /** A renter (or admin) cancels a studio booking; refunded under the cancellation policy (or as the admin chooses). */
-export const cancelRental = (bookingId: string, refund?: boolean) =>
-  invoke<{ ok: boolean; refund_cents: number; refunded?: boolean }>('rental-cancel', { booking_id: bookingId, ...(typeof refund === 'boolean' ? { refund } : {}) });
+export const cancelRental = (bookingId: string, refund?: boolean, reason?: string) =>
+  invoke<{ ok: boolean; refund_cents: number; refunded?: boolean }>('rental-cancel', { booking_id: bookingId, ...(typeof refund === 'boolean' ? { refund } : {}), ...(reason ? { reason } : {}) });

@@ -3,7 +3,7 @@ import { live } from './preview';
 import { unwrap } from '../api';
 
 export type RentalStatus = 'pending_approval' | 'awaiting_payment' | 'held' | 'confirmed' | 'cancelled' | 'declined' | 'expired' | 'released';
-export interface RentalSettings { dj_cents_per_hour: number; marketing_cents_per_week: number; house_rules: string; weekday_peak_cents: number; weekday_cents: number; saturday_cents: number; saturday_offer_cents: number; sunday_cents: number; party_cents: number; cleaning_fee_cents: number; open_from_min: number; open_to_min: number; max_weeks_ahead: number; hold_minutes: number; approval_hold_hours: number; full_refund_days: number; half_refund_days: number }
+export interface RentalSettings { dj_cents_per_hour: number; marketing_cents_per_week: number; house_rules: string; weekday_peak_cents: number; weekday_cents: number; saturday_cents: number; saturday_offer_cents: number; sunday_cents: number; party_cents: number; cleaning_fee_cents: number; open_from_min: number; open_to_min: number; max_weeks_ahead: number; hold_minutes: number; approval_hold_hours: number; refund_window_days: number; refund_percent: number }
 export interface RentalQuote { addons_cents: number; dj_cents: number; marketing_cents: number; rent_cents: number; cleaning_cents: number; total_cents: number; minutes: number; lines: { rate_cents: number; minutes: number }[]; approval_reasons: string[] }
 export interface Busy { starts_at: string; ends_at: string; what: 'Drop class' | 'Booked' }
 export interface RentalBooking {
@@ -12,7 +12,7 @@ export interface RentalBooking {
   rent_cents: number; cleaning_cents: number; total_cents: number; dj_minutes: number; marketing_weeks: number; addons_cents: number; payment_id: string | null; hold_expires_at: string | null;
   admin_note: string | null; refund_cents: number | null; refund_status: string | null; created_at: string;
 }
-export interface AdminRental { booking_id: string; starts_at: string; ends_at: string; is_party: boolean; purpose: string | null; group_name: string | null; people: number | null; total_cents: number; renter: string | null; renter_email: string | null; renter_phone: string | null; series: boolean; reasons: string[]; status: RentalStatus; series_id: string | null; month_key: string | null; hold_expires_at: string | null; refund_cents: number | null; refund_status: string | null; paid: boolean; created_at: string; renter_note?: string | null }
+export interface AdminRental { booking_id: string; starts_at: string; ends_at: string; is_party: boolean; purpose: string | null; group_name: string | null; people: number | null; total_cents: number; renter: string | null; renter_email: string | null; renter_phone: string | null; series: boolean; reasons: string[]; status: RentalStatus; series_id: string | null; month_key: string | null; hold_expires_at: string | null; refund_cents: number | null; refund_status: string | null; paid: boolean; created_at: string; renter_note?: string | null; cancel_reason?: string | null }
 
 export const REASON_LABEL: Record<string, string> = { first_time: 'first booking', outside_hours: 'outside 07:00–24:00', beyond_12_weeks: 'more than 12 weeks ahead', always_review: 'confirmed by the studio' };
 export const STATUS_LABEL: Record<RentalStatus, string> = {

@@ -127,7 +127,7 @@ export default function Rent() {
         )}
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {[['⏱️', 'Minimum 1 hour, in 30-minute steps. Bookings that cross price times are charged by the half hour.'],
-            ['🔁', `Reschedule up to 24 hours before. Cancel ${s?.full_refund_days ?? 14}+ days before for a full refund, ${s?.half_refund_days ?? 7}–${(s?.full_refund_days ?? 14) - 1} days before for 50%. No refund under ${s?.half_refund_days ?? 7} days.`],
+            ['🔁', `Reschedule free up to 24 hours before. Cancel ${s?.refund_window_days ?? 30}+ days before for ${s?.refund_percent ?? 50}% back; under ${s?.refund_window_days ?? 30} days, no refund.`],
             ['📅', 'Every week at the same time? Book month by month: next month’s slot is kept for you until the end of the month.'],
             ['✅', 'First booking, early mornings or late nights (outside 07:00–24:00), or more than 12 weeks ahead: we confirm before you pay.']].map(([e, t]) => (
             <p key={t} className="flex gap-3 rounded-2xl bg-brand-50 p-3 text-sm text-ink-soft"><span className="text-xl">{e}</span><span>{t}</span></p>
@@ -232,12 +232,21 @@ export default function Rent() {
                   </div>
                 </Step>
 
-                <Step n={6} title="House rules" tone="bg-ink">
+                <Step n={6} title="House rules & cancellation" tone="bg-ink">
                   <ul className="list-disc space-y-0.5 pl-5 text-sm text-ink-soft">{(s?.house_rules ?? '').split('\n').filter(Boolean).map((r) => <li key={r}>{r}</li>)}</ul>
+                  <div className="mt-3 rounded-2xl bg-accent-50 p-3 text-sm">
+                    <p className="font-bold">Cancellation policy</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-soft">
+                      <li>Need another day? Move your booking for free, up to 24 hours before.</li>
+                      <li>Cancel {s?.refund_window_days ?? 30} or more days before: {s?.refund_percent ?? 50}% refund.</li>
+                      <li>Cancel less than {s?.refund_window_days ?? 30} days before: no refund. Once you book, we turn other renters away for that time.</li>
+                      <li>We ask for the reason when you cancel.</li>
+                    </ul>
+                  </div>
                   <button type="button" onClick={() => setAgree(!agree)}
                     className={`mt-3 flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left font-semibold transition ${agree ? 'border-success bg-[#dff5ea]' : 'border-accent-400 bg-accent-50'}`}>
                     <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white ${agree ? 'bg-success' : 'border-2 border-accent-500 bg-white'}`}>{agree ? '✓' : ''}</span>
-                    I’ve read the house rules and I’m responsible for my group.
+                    I’ve read the house rules and the cancellation policy, and I’m responsible for my group.
                   </button>
                 </Step>
               </div>

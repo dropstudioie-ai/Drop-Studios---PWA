@@ -2546,7 +2546,7 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await as(db, user(other), `select request_rental($1, $2, false, 'x', null, 3, false, true)`, [heldSlot.starts_at, heldSlot.ends_at]); // now free
     });
 
-    it('reschedule up to 24h before (no dearer, no approval needed); refund only 7+ days before', async () => {
+    it('reschedule up to 24h before (no dearer, no approval needed); refunds follow the cancellation policy', async () => {
       const u = await confirmedRenter('RentMove');
       const s = await at(5, 2, '10:00');
       const [{ r }] = await as<{ r: { booking_ids: string[] } }>(db, user(u), `select request_rental($1, $2, false, 'x', null, 3, false, true) r`, [s, plus(s, 120)]);
@@ -2557,20 +2557,20 @@ run('database: plans, booking, allowances, pauses, security', () => {
       await as(db, user(u), `select reschedule_rental($1, $2)`, [id, await at(5, 3, '10:00')]);
       await db.query(`update rental_bookings set starts_at = now() + interval '20 hours', ends_at = now() + interval '22 hours' where id = $1`, [id]);
       await expectError(as(db, user(u), `select reschedule_rental($1, $2)`, [id, await at(5, 4, '10:00')]), 'rental_reschedule_too_late');
-      const [{ x }] = await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1) x`, [id]);
+      const [{ x }] = await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1, null, 'Change of plans for us') x`, [id]);
       expect(x.refund_cents).toBe(0);   // less than 7 days before: no refund
       const s2 = await at(6, 2, '10:00');
       const [{ r: r2 }] = await as<{ r: { booking_ids: string[] } }>(db, user(u), `select request_rental($1, $2, false, 'x', null, 3, false, true) r`, [s2, plus(s2, 60)]);
       const [{ c: c2 }] = await as<{ c: { payment_id: string } }>(db, user(u), `select create_rental_checkout($1, $2, 'square') c`, [r2.booking_ids, randomUUID()]);
       await as(db, service, `select fulfill_payment($1, 'square', 'pi_mv2', $2, 2500, 'eur')`, [c2.payment_id, `evt_${randomUUID()}`]);
-      const [{ x: x2 }] = await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1) x`, [r2.booking_ids[0]]);
-      expect(x2.refund_cents).toBe(2500);   // 7+ days before: full refund
+      const [{ x: x2 }] = await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1, null, 'Change of plans for us') x`, [r2.booking_ids[0]]);
+      expect(x2.refund_cents).toBe(1250);   // 30+ days before: 50% back
       const other = await createUser(db, 'RentNosy');
       await expectError(as(db, user(other), `select cancel_rental($1)`, [r2.booking_ids[0]]), 'not_found');
       expect(await as(db, user(other), `select id from rental_bookings`)).toHaveLength(0);
     });
 
-    it('cancellation policy: full refund 14+ days before, 50% 7–13 days, none under 7; older bookings keep the 7-day terms', async () => {
+    it('cancellation policy: 50% back 30+ days before, nothing under 30; a reason is required; older bookings keep the 7-day terms', async () => {
       const u = await confirmedRenter('RentPolicy');
       const paid = async (weeks: number, ref: string) => {
         const s = await at(weeks, 3, '10:00');
@@ -2580,16 +2580,22 @@ run('database: plans, booking, allowances, pauses, security', () => {
         return r.booking_ids[0];
       };
       const moveTo = (id: string, days: number) => db.query(`update rental_bookings set starts_at = now() + ($2::numeric * interval '1 day'), ends_at = now() + ($2::numeric * interval '1 day') + interval '1 hour' where id = $1`, [id, days]);
-      const cancel = async (id: string) => (await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1) x`, [id]))[0].x.refund_cents;
+      const cancel = async (id: string) => (await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1, null, 'Our event was postponed') x`, [id]))[0].x.refund_cents;
 
-      const half = await paid(8, 'pi_pol1');
-      await moveTo(half, 10);
-      expect((await as<{ d: number }>(db, user(u), `select rental_refund_due($1) d`, [half]))[0].d).toBe(1250);
-      expect(await cancel(half)).toBe(1250);           // 10 days before: 50%
+      const early = await paid(8, 'pi_pol1');
+      await moveTo(early, 35);
+      expect((await as<{ d: number }>(db, user(u), `select rental_refund_due($1) d`, [early]))[0].d).toBe(1250);
+      await expectError(as(db, user(u), `select cancel_rental($1)`, [early]), 'cancel_reason_required');
+      await expectError(as(db, user(u), `select cancel_rental($1, null, 'no')`, [early]), 'cancel_reason_required');
+      expect(await cancel(early)).toBe(1250);          // 30+ days before: 50%
+      const row = (await db.query(`select cancel_reason from rental_bookings where id = $1`, [early])).rows[0];
+      expect(row.cancel_reason).toBe('Our event was postponed');
+      const owner = (await db.query(`select payload->>'reason' r from notification_outbox where dedupe_key = 'rental_cancel_owner:' || $1`, [early])).rows;
+      if (owner.length) expect(owner[0].r).toBe('Our event was postponed');
 
-      const none = await paid(9, 'pi_pol2');
-      await moveTo(none, 6.5);
-      expect(await cancel(none)).toBe(0);              // under 7 days: nothing
+      const late = await paid(9, 'pi_pol2');
+      await moveTo(late, 20);
+      expect(await cancel(late)).toBe(0);              // under 30 days: nothing
 
       const old = await paid(10, 'pi_pol3');
       await moveTo(old, 8);
@@ -2597,7 +2603,7 @@ run('database: plans, booking, allowances, pauses, security', () => {
       expect(await cancel(old)).toBe(2500);            // booked under the old terms: full refund 7+ days before
 
       const other = await createUser(db, 'RentPeek');
-      expect((await as<{ d: number }>(db, user(other), `select rental_refund_due($1) d`, [half]))[0].d).toBe(0);
+      expect((await as<{ d: number }>(db, user(other), `select rental_refund_due($1) d`, [late]))[0].d).toBe(0);
     });
 
     it('house rules must be accepted; DJ and party promotion are added to the price; the door code only after paying', async () => {

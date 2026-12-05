@@ -7,13 +7,13 @@ import { refundPayment, squareConfig, squarePaymentIdFor } from '../_shared/squa
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
   if (req.method !== 'POST') return json(req, { error: 'method_not_allowed' }, 405);
-  const body = await req.json().catch(() => null) as { booking_id?: string; refund?: boolean } | null;
+  const body = await req.json().catch(() => null) as { booking_id?: string; refund?: boolean; reason?: string } | null;
   if (typeof body?.booking_id !== 'string') return json(req, { error: 'invalid_request' }, 400);
 
   const supa = userClient(req);
   const { data: auth } = await supa.auth.getUser();
   if (!auth.user) return json(req, { error: 'not_authenticated' }, 401);
-  const { data: res, error } = await supa.rpc('cancel_rental', { p_booking_id: body.booking_id, p_refund: typeof body.refund === 'boolean' ? body.refund : null });
+  const { data: res, error } = await supa.rpc('cancel_rental', { p_booking_id: body.booking_id, p_refund: typeof body.refund === 'boolean' ? body.refund : null, p_reason: typeof body.reason === 'string' ? body.reason.slice(0, 1000) : null });
   if (error) return json(req, { error: dbErrorCode(error) }, 400);
   if (!(res.refund_cents > 0)) return json(req, { ok: true, refund_cents: 0 });
   // Refunds need the owner's consent: a renter's cancellation leaves it pending for an admin
