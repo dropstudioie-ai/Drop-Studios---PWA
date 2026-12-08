@@ -150,6 +150,17 @@ export interface Roster {
   booked_count: number;
   status: 'scheduled' | 'cancelled';
   bookings: RosterEntry[];
+  /** Wellhub users holding a spot (no Drop account). Older servers may not send it. */
+  wellhub?: WellhubRosterEntry[];
+}
+
+export interface WellhubRosterEntry {
+  id: string;
+  full_name: string;
+  status: 'reserved' | 'attended';
+  checked_in_at: string | null;
+  booked_at: string;
+  environment: 'sandbox' | 'production';
 }
 
 export interface MemberMatch {

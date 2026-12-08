@@ -42,3 +42,9 @@ verify_jwt = false
 
 [functions.year-avatar]
 verify_jwt = true
+
+[functions.wellhub-webhook]
+verify_jwt = false
+
+[functions.wellhub-sync]
+verify_jwt = false

@@ -2,7 +2,7 @@ import { isUnlimited } from '../domain/plans';
 import { useBackToClose } from '../lib/useBackToClose';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { MemberMatch, RosterEntry } from '../api/types';
+import type { MemberMatch, RosterEntry, WellhubRosterEntry } from '../api/types';
 import { useAsync } from '../lib/useAsync';
 import { supabase, AppError } from '../lib/supabase';
 import { unwrap } from '../api';
@@ -71,6 +71,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
   const here = r?.bookings.filter((b) => b.status === 'attended') ?? [];
   const noShows = r?.bookings.filter((b) => b.status === 'no_show') ?? [];
   const waiting = r?.bookings.filter((b) => b.status === 'booked' || b.status === 'pending_payment') ?? [];
+  const wellhub = r?.wellhub ?? [];
 
   return (
     <Sheet open onClose={onClose} title={r?.title ?? 'Class list'}>
@@ -82,7 +83,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-canvas p-4">
             <div>
               <p className="font-semibold">{fmt.weekdayLong(r.starts_at)} · {fmt.time(r.starts_at)}–{fmt.time(r.ends_at)}</p>
-              <p className="text-sm text-ink-soft">{r.booked_count} of {r.capacity} booked{friendsCount > 0 ? ` (${r.booked_count - friendsCount} + ${friendsCount} friend${friendsCount === 1 ? '' : 's'})` : ''}{r.status === 'cancelled' ? ' · cancelled' : ''}</p>
+              <p className="text-sm text-ink-soft">{r.booked_count} of {r.capacity} booked{bookedBreakdown(r.booked_count, friendsCount, wellhub.length)}{r.status === 'cancelled' ? ' · cancelled' : ''}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {birthdays.length > 0 && <span className="chip bg-accent-100 text-ink">🎂 {birthdays.length} birthday{birthdays.length > 1 ? 's' : ''}</span>}
@@ -107,7 +108,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
           )}
           {!started && <p className="text-xs text-muted">Attendance can be marked from 1 hour before class.</p>}
 
-          {r.bookings.length === 0 && <p className="py-4 text-sm text-muted">Nobody booked yet.</p>}
+          {r.bookings.length === 0 && wellhub.length === 0 && <p className="py-4 text-sm text-muted">Nobody booked yet.</p>}
           {started && r.bookings.length > 0 && (
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-2xl bg-success/10 p-2"><p className="text-2xl font-black text-success">{here.length}</p><p className="text-xs font-semibold">Checked in</p></div>
@@ -176,6 +177,8 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
             </section>
           ))}
 
+          {wellhub.length > 0 && <WellhubGuests list={wellhub} />}
+
           {r.status === 'scheduled' && Date.now() - new Date(r.ends_at).getTime() < (isAdmin ? 14 * 86_400_000 : 20 * 60_000) && (
             <AddMember sessionId={sessionId} onAdded={() => { void roster.reload(); onChanged?.(); }} />
           )}
@@ -187,6 +190,46 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
       {cancelling && r && <CancelSessionSheet session={{ id: sessionId, title: r.title, starts_at: r.starts_at, booked_count: r.booked_count }} onClose={() => setCancelling(false)}
         onDone={(n) => { toast(`Class cancelled. ${n} member(s) notified and given their class back.`); void roster.reload(); onChanged?.(); }} />}
     </Sheet>
+  );
+}
+
+/** "(12 + 2 friends + 3 Wellhub)" after "17 of 30 booked", when it isn't all members. */
+export function bookedBreakdown(booked: number, friends: number, wellhub: number): string {
+  if (friends === 0 && wellhub === 0) return '';
+  const members = booked - friends - wellhub;
+  return ` (${[
+    String(members),
+    friends > 0 ? `${friends} friend${friends === 1 ? '' : 's'}` : '',
+    wellhub > 0 ? `${wellhub} Wellhub` : '',
+  ].filter(Boolean).join(' + ')})`;
+}
+
+/**
+ * Wellhub users booked through the Wellhub app. They check in with Wellhub's own app at the studio,
+ * which marks them here automatically; they have no Drop account, so there is nothing to tap.
+ */
+function WellhubGuests({ list }: { list: WellhubRosterEntry[] }) {
+  const here = list.filter((w) => w.status === 'attended').length;
+  return (
+    <section>
+      <h3 className="mb-1 text-sm font-black uppercase tracking-wide text-ink">Wellhub ({list.length}){here > 0 ? ` · ${here} checked in` : ''}</h3>
+      <ul className="space-y-2">
+        {list.map((w) => (
+          <li key={w.id} className={`flex items-center gap-3 rounded-2xl p-3 ${w.status === 'attended' ? 'border-2 border-success bg-success/10' : 'border border-line'}`}>
+            <Avatar path={null} name={w.full_name} size={44} />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{w.full_name}</p>
+              <p className="text-xs text-muted">
+                {w.status === 'attended'
+                  ? <span className="font-bold text-success">Checked in on Wellhub{w.checked_in_at ? ` at ${fmt.time(w.checked_in_at)}` : ''}</span>
+                  : 'Booked on Wellhub · checks in with the Wellhub app'}
+                {w.environment === 'sandbox' ? ' · TEST' : ''}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

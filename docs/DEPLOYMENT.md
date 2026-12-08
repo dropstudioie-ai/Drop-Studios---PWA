@@ -215,19 +215,86 @@ Failed deliveries are retried up to 5 times; the last error is kept on the
 outbox row. Messages for customers with neither an email nor a push
 subscription are marked done.
 
-## 8. "Get the app" link
+## 8. Wellhub (classes bookable by Wellhub members)
+
+Wellhub users book Drop classes in the Wellhub app. Each Wellhub booking takes a
+real spot (members and Wellhub users can't overbook each other), shows on the
+class list under **Wellhub**, and is checked in with the Wellhub app at the
+studio. Workshops are never listed.
+
+How it fits together:
+- `wellhub-sync` (every 10 minutes) lists one Wellhub class per dance style and
+  one slot per class in the booking window (21 days), with its times, teacher,
+  capacity and how many are booked. Changes in Admin → Timetable reach Wellhub at
+  the next run; a cancelled class has its slot deleted, which cancels its
+  Wellhub bookings and frees their spots. It also retries anything below that
+  didn't get through.
+- `wellhub-webhook` receives Wellhub's signed events:
+  - **booking requested**: takes a spot if there is one and answers Wellhub
+    RESERVED or REJECTED (full, cancelled, already started, already booked).
+    Wellhub rejects bookings it hasn't heard back about within 15 minutes; if our
+    answer never got through, the spot is given back.
+  - **booking cancelled / late cancelled**: frees the spot.
+  - **check-in**: matched to the user's Wellhub booking for a class from 1 hour
+    before it starts until it ends, marked as checked in, and validated with
+    the Access Control API (the validated visit is what Wellhub pays for). A
+    check-in with no matching booking is recorded (`wellhub_checkins`) but not
+    validated.
+- Everything is stored per environment (`sandbox` / `production`), so test data
+  never mixes with live data. Admins can read the `wellhub_*` tables.
+
+Setup (sandbox first):
+1. Apply migration `20270112000001_wellhub.sql`.
+2. Save the secrets (the API token and webhook secret come from Wellhub; never
+   commit them or put them in Vercel):
+   ```bash
+   npx supabase secrets set WELLHUB_ENV=sandbox WELLHUB_GYM_ID=891 \
+     WELLHUB_API_TOKEN=... WELLHUB_WEBHOOK_SECRET=...
+   ```
+   `WELLHUB_PRODUCT_ID` is only needed if the gym has more than one product
+   (`GET /setup/v1/gyms/<gym>/products`); with one, it is picked automatically.
+3. Deploy:
+   ```bash
+   npx supabase functions deploy wellhub-sync --no-verify-jwt
+   npx supabase functions deploy wellhub-webhook --no-verify-jwt
+   ```
+4. Check the plan without changing anything on Wellhub, then run it for real:
+   ```bash
+   curl -X POST https://<project-ref>.supabase.co/functions/v1/wellhub-sync \
+     -H "x-cron-secret: <CRON_SECRET>" -d '{"dry_run": true}'
+   ```
+5. Schedule it every 10 minutes, like send-notifications (section 7):
+   ```sql
+   select cron.schedule('drop-wellhub-sync', '*/10 * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/wellhub-sync',
+       headers := jsonb_build_object('Content-Type', 'application/json',
+         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'))
+     )
+   $$);
+   ```
+6. Give Wellhub the webhook URL
+   `https://<project-ref>.supabase.co/functions/v1/wellhub-webhook` for booking
+   requested, booking cancelled, booking late cancelled and check-in.
+7. Test with Wellhub's simulation endpoints (`/helper/v1/gyms/<gym>/simulate/...`):
+   book, cancel, late-cancel and check in with their test users
+   (1000000000001–1000000000010). Each should appear on the class list.
+8. Going live: production token, gym id and webhook secret from Wellhub,
+   `WELLHUB_ENV=production`, then repeat steps 4–6.
+
+## 9. "Get the app" link
 
 The app installs from the browser (no app store). Share `https://<your domain>/app`:
 it shows the install steps for iPhone and Android, an Install button where the
 browser supports it, and a QR code to print for the studio.
 
-## 9. Logo files
+## 10. Logo files
 
 `design/logo/` holds the original stencil letters. `npm run icons` rebuilds the
 logo (`public/brand/*.svg`: colour, white, one-colour wordmark and app icons),
 the favicon, the in-app logo data and the PWA icons.
 
-## 10. Still to do
+## 11. Still to do
 
 - **Studio details.** Fill in `src/config/studio.ts` (address, email, phone, Instagram).
 - **Legal pages.** `/terms` and `/privacy` are drafts written to match how the app works.
