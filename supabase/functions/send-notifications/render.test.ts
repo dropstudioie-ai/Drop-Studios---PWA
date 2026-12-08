@@ -337,3 +337,27 @@ Deno.test('rental_opening: day before and two hours before', () => {
   assertEquals(soon.subject, '🔑 Open the studio at 18:00: Reggaeton workshop (18:00–19:30)');
   assertEquals(soon.url, '/admin/rentals');
 });
+
+Deno.test('Wellhub alerts: unanswered booking, timetable not updating, daily summary', () => {
+  const a = render({ kind: 'wellhub_alert', full_name: 'Jorge dos Santos', payload: { problem: 'answer_failed', name: 'Mike Hightower', title: 'Heels',
+    starts_at: '2026-12-14T20:00:00Z', expired: true, error: '503: down' } })!;
+  assertStringIncludes(a.subject, 'Mike Hightower');
+  assertStringIncludes(a.text, 'Heels on Monday, 14 December at 20:00');
+  assertStringIncludes(a.text, 'Wellhub had a problem (down)');
+  assertStringIncludes(a.text, 'spot has been given back');
+  assertEquals(a.url, '/admin/wellhub');
+
+  const s = render({ kind: 'wellhub_alert', full_name: null, payload: { problem: 'sync_stopped', last_ok_at: '2026-12-08T10:00:00Z',
+    error: '403: {"Message":"User is not authorized"}' } })!;
+  assertStringIncludes(s.subject, 'isn’t reaching Wellhub');
+  assertStringIncludes(s.text, 'Wellhub refused it (User is not authorized)');
+
+  const d = render({ kind: 'wellhub_alert', full_name: null, payload: { problem: 'daily',
+    unconfirmed: [{ name: 'John Baker', title: 'FitDance', at: '2026-12-08T18:30:00Z', manual: true }],
+    uncounted: [{ name: 'Lucy Walsh', at: '2026-12-08T03:30:00Z', reason: 'no_class' }] } })!;
+  assertEquals(d.subject, 'Wellhub: 1 visit not confirmed');
+  assertStringIncludes(d.text, 'John Baker, FitDance');
+  assertStringIncludes(d.text, 'need to check in on the Wellhub app');
+  assertStringIncludes(d.text, 'Lucy Walsh');
+  assertStringIncludes(d.text, 'no class on at that time');
+});

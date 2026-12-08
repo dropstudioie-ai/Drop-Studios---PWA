@@ -150,6 +150,24 @@ export interface Roster {
   booked_count: number;
   status: 'scheduled' | 'cancelled';
   bookings: RosterEntry[];
+  /** Wellhub users holding a spot (no Drop account). Older servers may not send it. */
+  wellhub?: WellhubRosterEntry[];
+}
+
+export interface WellhubRosterEntry {
+  id: string;
+  full_name: string;
+  status: 'reserved' | 'attended';
+  checked_in_at: string | null;
+  booked_at: string;
+  environment: 'sandbox' | 'production';
+  /** Checked in at the studio without booking first. */
+  walk_in?: boolean;
+  /** Checked in by staff rather than on the Wellhub app. */
+  manual?: boolean;
+  /** Wellhub validated the visit (what it pays for). */
+  confirmed?: boolean;
+  confirm_error?: string | null;
 }
 
 export interface MemberMatch {

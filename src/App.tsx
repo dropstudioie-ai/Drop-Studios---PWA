@@ -11,6 +11,7 @@ import Memberships from './pages/Memberships';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth';
 import { Privacy, Terms } from './pages/Legal';
 import { Safeguarding } from './pages/Safeguarding';
+import { WellhubInfo } from './pages/WellhubInfo';
 import { CodeOfBehaviour } from './pages/CodeOfBehaviour';
 
 const Checkout = lazy(() => import('./pages/Checkout'));
@@ -24,6 +25,7 @@ const AdminGifts = lazy(() => import('./pages/admin/Gifts'));
 const Rent = lazy(() => import('./pages/Rent'));
 const AdminRentals = lazy(() => import('./pages/admin/Rentals'));
 const AdminFinance = lazy(() => import('./pages/admin/Finance'));
+const AdminWellhub = lazy(() => import('./pages/admin/Wellhub'));
 const AdminCalendar = lazy(() => import('./pages/admin/Calendar'));
 const GetApp = lazy(() => import('./pages/GetApp'));
 const YearReview = lazy(() => import('./pages/YearReview'));
@@ -89,6 +91,7 @@ export default function App() {
                 <Route path="terms" element={<Terms />} />
                 <Route path="privacy" element={<Privacy />} />
                 <Route path="safeguarding" element={<Safeguarding />} />
+                <Route path="wellhub" element={<WellhubInfo />} />
                 <Route path="code-of-behaviour" element={<CodeOfBehaviour />} />
                 <Route path="app" element={<GetApp />} />
                 <Route path="gift" element={<GiftShop />} />
@@ -117,6 +120,7 @@ export default function App() {
                   <Route path="gifts" element={<AdminGifts />} />
                   <Route path="rentals" element={<AdminRentals />} />
                   <Route path="finance" element={<AdminFinance />} />
+                  <Route path="wellhub" element={<AdminWellhub />} />
                   <Route path="calendar" element={<AdminCalendar />} />
                   <Route path="customers" element={<AdminCustomers />} />
                   <Route path="plans" element={<AdminPlans />} />

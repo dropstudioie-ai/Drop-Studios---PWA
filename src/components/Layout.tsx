@@ -11,7 +11,7 @@ import { SurveyPrompt } from './SurveyPrompt';
 import { AdminApprovalsPrompt } from './AdminApprovalsPrompt';
 import { PauseNudge } from './PauseNudge';
 import { WelcomePrompt } from './WelcomePrompt';
-import { STUDIO } from '../config/studio';
+import { STUDIO, WELLHUB_ON_SITE } from '../config/studio';
 
 /** Look of the instructor app (see "Instructor themes" in index.css). */
 export const STAFF_THEME = 'night';
@@ -83,6 +83,7 @@ export function Layout() {
             {STUDIO.instagram && <a href={STUDIO.instagram} className="hover:text-ink" rel="noreferrer" target="_blank">Instagram</a>}
             {!isStaff && <Link to="/memberships" className="hover:text-ink">Memberships</Link>}
             <Link to="/timetable" className="hover:text-ink">Timetable</Link>
+            {WELLHUB_ON_SITE && !isStaff && <Link to="/wellhub" className="hover:text-ink">Wellhub</Link>}
             {!installed && <Link to="/app" className="font-semibold text-brand-700 hover:text-ink">Get the app</Link>}
             <Link to="/terms" className="hover:text-ink">Terms</Link>
             <Link to="/privacy" className="hover:text-ink">Privacy</Link>

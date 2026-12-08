@@ -215,19 +215,133 @@ Failed deliveries are retried up to 5 times; the last error is kept on the
 outbox row. Messages for customers with neither an email nor a push
 subscription are marked done.
 
-## 8. "Get the app" link
+## 8. Wellhub (classes bookable by Wellhub members)
+
+Wellhub users book Drop classes in the Wellhub app. Each Wellhub booking takes a
+real spot (members and Wellhub users can't overbook each other), shows on the
+class list under **Wellhub**, and is checked in with the Wellhub app at the
+studio. Workshops are never listed.
+
+How it fits together:
+- `wellhub-sync` (every 10 minutes) lists one Wellhub class per dance style and
+  one slot per class in the booking window (21 days), with its times, teacher,
+  capacity and how many are booked. Changes in Admin → Timetable reach Wellhub at
+  the next run; a cancelled class has its slot deleted, which cancels its
+  Wellhub bookings and frees their spots. It also retries anything below that
+  didn't get through.
+- `wellhub-webhook` receives Wellhub's signed events:
+  - **booking requested**: takes a spot if there is one and answers Wellhub
+    RESERVED or REJECTED (full, cancelled, already started, already booked).
+    Wellhub rejects bookings it hasn't heard back about within 15 minutes; if our
+    answer never got through, the spot is given back.
+  - **booking cancelled / late cancelled**: frees the spot.
+  - **check-in**: for a class running now (from 1 hour before it starts until
+    it ends). With a Wellhub booking, they're marked as checked in. Without one
+    (a walk-in), they take a free spot in that class if there is room and are
+    marked as checked in (shown as "walk-in" on the class list). Either way the
+    visit is validated with the Access Control API (the validated visit is what
+    Wellhub pays for). With no class running, or a full class, the check-in is
+    recorded (`wellhub_checkins.unmatched_reason`) but not validated.
+- `wellhub-staff` (signed-in staff): from the class list, a teacher checks a
+  Wellhub guest in by hand (Wellhub still only pays once the guest has checked
+  in on the Wellhub app too) or undoes it; an admin cancels a Wellhub booking
+  (Wellhub is told first). From Admin → Wellhub, an admin resends a booking
+  answer or asks Wellhub again to confirm a visit.
+- Everything is stored per environment (`sandbox` / `production`), so test data
+  never mixes with live data.
+
+Reports:
+- **Admin → Wellhub** (all admins): for any dates, live or test, everything on
+  bookings, visits, walk-ins, no-shows, cancellations, bookings turned down,
+  people (new, returning, who became Drop members), by style, teacher, day and
+  time, every class, booking and check-in, with spreadsheet downloads, plus
+  anything that needs a look. Finance admins also see money: the per-visit rate
+  from the Wellhub contract (dated, entered there), estimated earnings, payouts
+  recorded per month against the estimate, and what converted members spent.
+  Managers see counts and names only.
+- **Overview** shows a Wellhub summary for the chosen dates, **Finance** a
+  Wellhub month-by-month table, **Bookings** a "Wellhub bookings" filter.
+
+Alerts (`wellhub_alerts`, every 15 minutes, live only): admins with finance access get an
+email and app notification when a Wellhub booking couldn't be answered (one per booking), when
+the timetable hasn't reached Wellhub for over an hour (at most once a day; each `wellhub-sync`
+run is recorded in `wellhub_status`), and a daily summary of visits Wellhub hasn't confirmed
+and check-ins that weren't counted. They need `send-notifications` deployed with the
+`wellhub_alert` template.
+
+Thamires: `assistant_knowledge()` includes a `wellhub` answer (how to book and check in) once
+Drop's classes are listed on live Wellhub; until then she says Drop doesn't take Wellhub yet.
+
+Data kept (Privacy Policy section 10; `wellhub_cleanup`, daily at 03:41):
+Wellhub's raw messages 90 days (stored without location or phone number);
+names and emails 12 months after the class; Wellhub IDs and the booking and
+visit records 6 years.
+
+Status on the live project (8 Dec 2026): migrations applied (step 1), the three Wellhub
+functions and the `wellhub_alert` email template (`send-notifications`) deployed (step 3), and
+`drop-wellhub-sync` scheduled every 10 minutes (step 5). Without the Wellhub secrets the sync
+answers "not configured" and the webhook refuses every message. Still to do: the secrets
+(step 2), the dry run (step 4), registering the webhook with Wellhub, and `WELLHUB_ON_SITE`.
+
+Setup (sandbox first):
+1. Apply migrations `20270112000001_wellhub.sql`, `20270112000002_wellhub_admin.sql`,
+   `20270112000003_wellhub_alerts.sql` and `20270112000004_wellhub_assistant.sql`
+   (all applied to the live database on 8 Dec 2026).
+2. Save the secrets (the API token and webhook secret come from Wellhub; never
+   commit them or put them in Vercel):
+   ```bash
+   npx supabase secrets set WELLHUB_ENV=sandbox WELLHUB_GYM_ID=891 \
+     WELLHUB_API_TOKEN=... WELLHUB_WEBHOOK_SECRET=...
+   ```
+   `WELLHUB_PRODUCT_ID` is only needed if the gym has more than one product
+   (`GET /setup/v1/gyms/<gym>/products`); with one, it is picked automatically.
+   `WELLHUB_GYM_CANCEL_STATUS` sets the status sent when the studio cancels a
+   Wellhub booking (default `5`, "Cancelled by the Gym" in Wellhub's docs; confirm in the sandbox).
+3. Deploy:
+   ```bash
+   npx supabase functions deploy wellhub-sync --no-verify-jwt
+   npx supabase functions deploy wellhub-webhook --no-verify-jwt
+   npx supabase functions deploy wellhub-staff
+   ```
+4. Check the plan without changing anything on Wellhub, then run it for real:
+   ```bash
+   curl -X POST https://<project-ref>.supabase.co/functions/v1/wellhub-sync \
+     -H "x-cron-secret: <CRON_SECRET>" -d '{"dry_run": true}'
+   ```
+5. Schedule it every 10 minutes, like send-notifications (section 7):
+   ```sql
+   select cron.schedule('drop-wellhub-sync', '*/10 * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/wellhub-sync',
+       headers := jsonb_build_object('Content-Type', 'application/json',
+         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'))
+     )
+   $$);
+   ```
+6. Give Wellhub the webhook URL
+   `https://<project-ref>.supabase.co/functions/v1/wellhub-webhook` for booking
+   requested, booking cancelled, booking late cancelled and check-in.
+7. Test with Wellhub's simulation endpoints (`/helper/v1/gyms/<gym>/simulate/...`):
+   book, cancel, late-cancel and check in with their test users
+   (1000000000001–1000000000010). Each should appear on the class list.
+8. Going live: production token, gym id and webhook secret from Wellhub,
+   `WELLHUB_ENV=production`, then repeat steps 4–6.
+9. Finance: in Admin → Wellhub, add the per-visit rate from the Wellhub
+   contract, and record each monthly payout when Wellhub's statement arrives.
+
+## 9. "Get the app" link
 
 The app installs from the browser (no app store). Share `https://<your domain>/app`:
 it shows the install steps for iPhone and Android, an Install button where the
 browser supports it, and a QR code to print for the studio.
 
-## 9. Logo files
+## 10. Logo files
 
 `design/logo/` holds the original stencil letters. `npm run icons` rebuilds the
 logo (`public/brand/*.svg`: colour, white, one-colour wordmark and app icons),
 the favicon, the in-app logo data and the PWA icons.
 
-## 10. Still to do
+## 11. Still to do
 
 - **Studio details.** Fill in `src/config/studio.ts` (address, email, phone, Instagram).
 - **Legal pages.** `/terms` and `/privacy` are drafts written to match how the app works.

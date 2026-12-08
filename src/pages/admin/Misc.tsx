@@ -6,12 +6,15 @@ import { useAsync } from '../../lib/useAsync';
 import { fmt } from '../../domain/time';
 import { ErrorNotice, Field, Notice, PageSpinner, Spinner, useToast } from '../../components/ui';
 import { Section, Table, Td } from './shared';
+import { Link } from 'react-router-dom';
+import { WELLHUB_REJECT, WELLHUB_STATUS } from '../../lib/wellhub';
 
 type BookingRow = Booking & { profile: { full_name: string; email: string | null } | null; session: { title: string; starts_at: string } | null };
 
 export function AdminBookings() {
   const [status, setStatus] = useState('');
   const list = useAsync(async () => {
+    if (status === 'wellhub') return [];
     let q = supabase.from('bookings').select('*, profile:profiles(full_name,email), session:class_sessions(title,starts_at)').order('booked_at', { ascending: false }).limit(200);
     if (status) q = q.eq('status', status);
     return unwrap(await q) as BookingRow[];
@@ -21,8 +24,9 @@ export function AdminBookings() {
       <select className="input min-h-10 py-1" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option>
         <option value="late_cancelled">Late cancelled</option><option value="attended">Attended</option><option value="no_show">No-show</option>
+        <option value="wellhub">Wellhub bookings</option>
       </select>}>
-      {list.loading && !list.data ? <PageSpinner /> : list.error ? <ErrorNotice error={list.error} /> : (
+      {status === 'wellhub' ? <WellhubBookings /> : list.loading && !list.data ? <PageSpinner /> : list.error ? <ErrorNotice error={list.error} /> : (
         <Table head={['Customer', 'Class', 'Class time', 'Status', 'Class returned', 'Booked at', 'Cancelled at']} empty={!list.data?.length}>
           {list.data?.map((b) => (
             <tr key={b.id}>
@@ -38,6 +42,40 @@ export function AdminBookings() {
         </Table>
       )}
     </Section>
+  );
+}
+
+type WellhubRow = {
+  id: string; environment: string; booking_number: string; full_name: string | null; status: string; walk_in: boolean; reject_reason: string | null;
+  requested_at: string; cancelled_at: string | null; cancel_reason: string | null; checked_in_at: string | null;
+  session: { title: string; starts_at: string; ends_at: string } | null;
+};
+
+/** The latest 200 Wellhub bookings (full report in the Wellhub tab). */
+function WellhubBookings() {
+  const list = useAsync(async () => unwrap(await supabase.from('wellhub_bookings')
+    .select('id, environment, booking_number, full_name, status, walk_in, reject_reason, requested_at, cancelled_at, cancel_reason, checked_in_at, session:class_sessions(title, starts_at, ends_at)')
+    .order('requested_at', { ascending: false }).limit(200)) as unknown as WellhubRow[], []);
+  if (list.loading && !list.data) return <PageSpinner />;
+  if (list.error) return <ErrorNotice error={list.error} />;
+  const shown = (b: WellhubRow) => (b.status === 'reserved' && b.session && new Date(b.session.ends_at) < new Date() ? 'no_show' : b.status);
+  return (
+    <>
+      <Table head={['Wellhub member', 'Class', 'Class time', 'Status', 'Booked at', 'Checked in', 'Cancelled at']} empty={!list.data?.length}>
+        {list.data?.map((b) => (
+          <tr key={b.id}>
+            <Td className="font-semibold">{b.full_name ?? 'Wellhub member'}{b.environment === 'sandbox' && <span className="chip ml-2 bg-canvas text-xs">TEST</span>}</Td>
+            <Td>{b.session?.title ?? '—'}</Td>
+            <Td className="whitespace-nowrap">{b.session && fmt.dateTime(b.session.starts_at)}</Td>
+            <Td>{WELLHUB_STATUS[shown(b)] ?? b.status}{b.walk_in ? ' · walk-in' : ''}{b.reject_reason ? ` — ${WELLHUB_REJECT[b.reject_reason] ?? b.reject_reason}` : ''}{b.cancel_reason ? ` — ${b.cancel_reason}` : ''}</Td>
+            <Td className="whitespace-nowrap">{b.walk_in ? '—' : fmt.dateTime(b.requested_at)}</Td>
+            <Td className="whitespace-nowrap">{b.checked_in_at ? fmt.dateTime(b.checked_in_at) : ''}</Td>
+            <Td className="whitespace-nowrap">{b.cancelled_at ? fmt.dateTime(b.cancelled_at) : ''}</Td>
+          </tr>
+        ))}
+      </Table>
+      <p className="mt-2 text-xs text-muted">Every Wellhub figure, by class, style, teacher and person, is in the <Link className="font-semibold text-brand-700 underline" to="/admin/wellhub">Wellhub tab</Link>.</p>
+    </>
   );
 }
 

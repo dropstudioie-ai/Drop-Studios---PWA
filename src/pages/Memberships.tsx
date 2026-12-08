@@ -10,6 +10,7 @@ import { EmptyState, ErrorNotice, PageSpinner } from '../components/ui';
 import type { DanceStyle } from '../api/types';
 import { formatPrice } from '../domain/money';
 import { StudioPhoto } from '../components/StudioPhoto';
+import { WELLHUB_ON_SITE } from '../config/studio';
 
 export default function Memberships() {
   const navigate = useNavigate();
@@ -74,6 +75,13 @@ export default function Memberships() {
         )}
 
       {styles.data && <DropInPrices styles={styles.data} />}
+
+      {WELLHUB_ON_SITE && (
+        <p className="mx-auto mt-8 max-w-3xl rounded-2xl bg-canvas p-4 text-center text-ink-soft">
+          Have <strong>Wellhub</strong> through work? You can book Drop classes in the Wellhub app.{' '}
+          <Link to="/wellhub" className="font-semibold text-brand-700 underline">How it works</Link>
+        </p>
+      )}
 
       {settings.data && (
         <section className="card mx-auto mt-10 max-w-3xl p-6" aria-labelledby="good-to-know">

@@ -42,6 +42,16 @@ describe('Privacy Policy', () => {
     expect(screen.getByText('Date of birth:')).toBeInTheDocument();
   });
 
+  it('explains Wellhub data: what is kept, what is not, and for how long (as wellhub_cleanup does)', () => {
+    const { container } = render(<MemoryRouter><PrivacyContent /></MemoryRouter>);
+    const text = container.textContent!;
+    expect(text).toContain('If you come to Drop through Wellhub');
+    expect(text).toContain('we don’t keep either');
+    expect(text).toContain('90 days');
+    expect(text).toContain('12 months after your class');
+    expect(text).toContain('6 years');
+  });
+
   it('matches reality: the app loads nothing from Google Fonts or trackers', () => {
     const files: string[] = [];
     const walk = (dir: string) => {
