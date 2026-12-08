@@ -17,6 +17,7 @@ import { ErrorNotice, Field, Notice, PageSpinner, Sheet, Spinner, TestBadge, use
 import { Section, Table, Td } from './shared';
 import { Avatar } from '../../components/Avatar';
 import { MemberPhotoButton } from '../../components/MemberPhotoButton';
+import { AdminTeenLinks } from '../../components/AdminTeenLinks';
 import { useAuth } from '../../auth/AuthProvider';
 
 export default function AdminCustomers() {
@@ -287,6 +288,7 @@ function CustomerDetail({ userId, onBack }: { userId: string; onBack: () => void
           <Info label="Marketing emails">{d.profile.marketing_opt_in ? 'Yes' : 'No'}</Info>
           <Info label="Bookings">{d.bookings.filter((b) => b.status === 'attended').length} attended · {d.bookings.filter((b) => b.status === 'booked').length} upcoming</Info>
         </dl>
+        <AdminTeenLinks userId={d.profile.id} />
         <div className="flex flex-wrap items-end gap-2 border-t border-line bg-canvas p-4">
           {canViewFinance && (
             <label className="text-sm"><span className="label">Access</span>

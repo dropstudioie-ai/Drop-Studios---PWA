@@ -6,6 +6,7 @@ import { photoUrl } from '../lib/avatar';
 import { useBackToClose } from '../lib/useBackToClose';
 import { initials } from './Avatar';
 import { MemberPhotoButton } from './MemberPhotoButton';
+import { TeenBadge, TeenRosterInfo } from './TeenRosterInfo';
 
 const KIND_LABEL: Record<RosterEntry['kind'], string> = { membership: 'Membership', drop_in: 'Drop In', ticket: 'Ticket', staff: 'Instructor · free' };
 const STATUS_LABEL: Record<string, string> = { booked: 'Booked', attended: 'Attended ✓', no_show: 'No-show', pending_payment: 'Paying now…' };
@@ -38,6 +39,7 @@ export function RosterMemberProfile({ b, isAdmin, canMark, onBack, onMark, onPho
         {url && <p className="mt-1 text-xs text-muted">Tap the photo to enlarge</p>}
         <h3 className="mt-3 text-2xl font-black">{b.full_name}</h3>
         <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-xs">
+          <TeenBadge b={b} />
           {b.is_new && <span className="chip bg-brand-600 text-white">New · first class</span>}
           {b.is_birthday && <span className="chip bg-accent-500 text-ink">🎂 Birthday{b.turning ? ` · ${b.turning}` : ''}</span>}
           <span className="chip bg-canvas text-ink">{b.kind === 'membership' && b.plan_name ? b.plan_name : KIND_LABEL[b.kind]}</span>
@@ -54,7 +56,9 @@ export function RosterMemberProfile({ b, isAdmin, canMark, onBack, onMark, onPho
         </div>
       )}
 
-      {!b.avatar_path && b.kind !== 'staff' && <MemberPhotoButton memberId={b.user_id} name={b.full_name} hasPhoto={false} onSaved={onPhotoSaved} className="btn-accent w-full" />}
+      {b.teen && <div className="text-sm"><TeenRosterInfo b={b} /></div>}
+
+      {!b.avatar_path && b.kind !== 'staff' && !b.teen && <MemberPhotoButton memberId={b.user_id} name={b.full_name} hasPhoto={false} onSaved={onPhotoSaved} className="btn-accent w-full" />}
 
       {canMark && b.status !== 'pending_payment' && (
         <div className="grid grid-cols-2 gap-2">

@@ -66,6 +66,9 @@ export function TermsContent({ rules }: { rules: Rules }) {
           <li>Your account is personal. Keep your password private and don’t share your account or memberships.</li>
           <li>Please keep your details accurate so we can reach you about your classes.</li>
           <li>You need to add a clear photo of yourself to your profile before booking, so our staff can recognise you at the door.</li>
+          <li>Teens aged 12 to 17 are added by a parent or legal guardian under “Your teens” on the parent’s account. The parent accepts these terms for them, books and cancels their classes, keeps their medical and contact details up to date, and arranges how they get to and from the studio. Teens don’t have their own login.</li>
+          <li>Drop never photographs or films under-18s and never sends them emails or offers. Their teacher sees their age, medical notes and the parent’s contact details so they can look after them in class.</li>
+          <li>A pass given to a teen is only used for that teen’s classes. A parent can also book a teen’s class with the parent’s own pass.</li>
         </ul>
       </section>
 
@@ -307,6 +310,7 @@ export function PrivacyContent() {
       <section>
         <h2>9. Children</h2>
         <p>Accounts are for people aged 16 and over. Younger dancers must be registered by a parent or guardian.</p>
+        <p>For teens (12 to 17) added by a parent we keep their name, date of birth, any medical notes, emergency contact and who collects them. Only the parent, studio staff and the teacher of their class can see these details. We never take photos of under-18s, never send them marketing, and never use their details for our AI assistant or AI images.</p>
       </section>
 
       <section>

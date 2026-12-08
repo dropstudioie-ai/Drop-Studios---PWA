@@ -130,6 +130,15 @@ export interface RosterEntry {
   checked_in_at?: string | null;
   /** True when they scanned the class QR themselves. */
   self_checked_in?: boolean;
+  /** A teen (under 18) booked by their parent: never photographed. */
+  teen?: boolean;
+  age?: number | null;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  medical_notes?: string | null;
+  emergency_name?: string | null;
+  emergency_phone?: string | null;
+  collected_by?: string | null;
 }
 
 export interface Roster {

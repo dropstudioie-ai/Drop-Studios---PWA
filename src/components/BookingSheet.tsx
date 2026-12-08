@@ -1,5 +1,6 @@
 import { isUnlimited, leftLabel, classesLabel } from '../domain/plans';
 import { ClassDoorCode } from './ClassDoorCode';
+import { TeenBooking } from './TeenBooking';
 import { gifts } from '../lib/gifts';
 import { artworkUrl } from '../lib/events';
 import { useEffect, useMemo, useState } from 'react';
@@ -391,6 +392,8 @@ export function BookingSheet({ session, onClose, onChanged, onOpenSession }: Pro
             </div>
           )
         )}
+
+        {opts?.authenticated && scheduled && !session.is_special && <TeenBooking sessionId={session.id} onChanged={onChanged} />}
 
         {opts && free && (opts.alternatives?.length ?? 0) > 0 && (
           <div>

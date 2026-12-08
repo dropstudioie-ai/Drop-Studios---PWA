@@ -12,6 +12,7 @@ import QRCode from 'qrcode';
 import { ALERT_REASON, checkin, type CheckInAlert } from '../lib/checkin';
 import { Celebration } from './Celebration';
 import { MemberPhotoButton } from './MemberPhotoButton';
+import { TeenBadge, TeenRosterInfo } from './TeenRosterInfo';
 import { RosterMemberProfile } from './RosterMemberProfile';
 import { CancelSessionSheet, EditSessionSheet } from './SessionAdminSheets';
 import { ErrorNotice, Notice, PageSpinner, Sheet, Spinner, useToast } from './ui';
@@ -141,11 +142,13 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
                           </p>
                         )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                          <TeenBadge b={b} />
                           {b.is_new && <span className="chip bg-brand-600 text-white">New · first class</span>}
                           {b.is_birthday && <span className="chip bg-accent-500 text-ink">🎂 Birthday{b.turning ? ` · ${b.turning}` : ''}</span>}
                           <span className="text-muted">{b.kind === 'membership' && b.plan_name ? b.plan_name : KIND_LABEL[b.kind]}{started ? '' : ` · ${STATUS_LABEL[b.status] ?? b.status}`}</span>
                         </div>
-                        {!b.avatar_path && b.kind !== 'staff' && (
+                        <TeenRosterInfo b={b} />
+                        {!b.avatar_path && b.kind !== 'staff' && !b.teen && (
                           <div className="mt-1.5"><MemberPhotoButton memberId={b.user_id} name={b.full_name} hasPhoto={false} onSaved={() => void roster.reload()} className="btn-accent btn-sm" /></div>
                         )}
                       </div>

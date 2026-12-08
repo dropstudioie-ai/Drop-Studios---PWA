@@ -29,6 +29,7 @@ import { ProfilePhotoCard } from '../components/ProfilePhotoCard';
 import { PauseSheet } from '../components/PauseSheet';
 import { BusinessDetails } from '../components/BusinessDetails';
 import { FeedbackPrompt } from './Feedback';
+import { MyTeens } from '../components/MyTeens';
 import { EmptyState, ErrorNotice, Field, Notice, PageSpinner, Sheet, Spinner, useToast } from '../components/ui';
 
 const BOOKING_LABEL: Record<string, string> = {
@@ -151,6 +152,8 @@ export default function Account() {
           ))}
         </div>
       </section>
+
+      <MyTeens passes={current} onChanged={() => void data.reload()} />
 
       <section className="mt-10" aria-labelledby="history-h">
         <h2 id="history-h" className="text-xl font-black">Booking history</h2>
