@@ -353,8 +353,9 @@ export function wellhubApi(cfg: WellhubConfig, fetchFn: typeof fetch = fetch) {
     answerBooking: (bookingNumber: string, answer: 'RESERVED' | 'REJECTED', reason?: string | null) =>
       call('PATCH', `/booking/v2${gym}/bookings/${encodeURIComponent(bookingNumber)}`, answerBody(answer, reason)),
     /**
-     * The studio cancels a booking (status 5, "cancelled by the gym", in Wellhub's docs). The exact
-     * v2 status string is to be confirmed in the sandbox; WELLHUB_GYM_CANCEL_STATUS overrides it.
+     * The studio cancels a booking. Wellhub's docs list status 5 as "Cancelled by the Gym" (with 2 for
+     * reserved and 3 for rejected); still to be confirmed in the sandbox. WELLHUB_GYM_CANCEL_STATUS overrides
+     * it (a number, or a status word such as CANCELED).
      */
     cancelBookingByGym: (bookingNumber: string, reason: string) =>
       call('PATCH', `/booking/v2${gym}/bookings/${encodeURIComponent(bookingNumber)}`,
@@ -366,8 +367,10 @@ export function wellhubApi(cfg: WellhubConfig, fetchFn: typeof fetch = fetch) {
 }
 export type WellhubApi = ReturnType<typeof wellhubApi>;
 
-export function gymCancelStatus(get: (k: string) => string | undefined = (k) => Deno.env.get(k)): string {
-  return get('WELLHUB_GYM_CANCEL_STATUS')?.trim() || 'CANCELED';
+export function gymCancelStatus(get: (k: string) => string | undefined = (k) => Deno.env.get(k)): number | string {
+  const v = get('WELLHUB_GYM_CANCEL_STATUS')?.trim();
+  if (!v) return 5;
+  return /^\d+$/.test(v) ? Number(v) : v;
 }
 
 const REJECT_TEXT: Record<string, string> = {

@@ -206,7 +206,8 @@ Deno.test('stored webhook messages leave out location and phone number', () => {
 });
 
 Deno.test('studio cancellation: PATCH v2 booking with the gym-cancel status (overridable)', async () => {
-  assertEquals(gymCancelStatus(() => undefined), 'CANCELED');
+  assertEquals(gymCancelStatus(() => undefined), 5);
+  assertEquals(gymCancelStatus(() => '5'), 5);
   assertEquals(gymCancelStatus(() => 'CANCELLED_BY_GYM'), 'CANCELLED_BY_GYM');
   let seen: { url: string; body: unknown } | null = null;
   const fake = (async (url: string, init: RequestInit) => {
@@ -217,4 +218,5 @@ Deno.test('studio cancellation: PATCH v2 booking with the gym-cancel status (ove
     .cancelBookingByGym('BK_9', 'Teacher ill');
   assertEquals(seen!.url, 'https://w.test/booking/v2/gyms/891/bookings/BK_9');
   assertEquals((seen!.body as { reason: string }).reason, 'Teacher ill');
+  assertEquals((seen!.body as { status: unknown }).status, 5);
 });

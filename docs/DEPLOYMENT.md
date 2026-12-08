@@ -279,7 +279,7 @@ Setup (sandbox first):
    `WELLHUB_PRODUCT_ID` is only needed if the gym has more than one product
    (`GET /setup/v1/gyms/<gym>/products`); with one, it is picked automatically.
    `WELLHUB_GYM_CANCEL_STATUS` sets the status sent when the studio cancels a
-   Wellhub booking (default `CANCELED`; confirm the exact value in the sandbox).
+   Wellhub booking (default `5`, "Cancelled by the Gym" in Wellhub's docs; confirm in the sandbox).
 3. Deploy:
    ```bash
    npx supabase functions deploy wellhub-sync --no-verify-jwt
