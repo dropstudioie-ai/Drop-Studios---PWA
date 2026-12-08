@@ -124,11 +124,39 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
     expect(await booked(sessionId)).toBe(1); // still holds the spot
   });
 
-  it('check-in without a booking, or too early, is recorded but not matched', async () => {
-    expect(await checkin('ev-walkin', '1000000000009')).toMatchObject({ matched: false, booking_id: null });
-    const { slotId } = await listedSession({ startsInMinutes: 3 * 60 });
-    await request('BK_EARLY', slotId, '1000000000010');
-    expect(await checkin('ev-early', '1000000000010')).toMatchObject({ matched: false });
+  // The studio runs one class at a time: clear classes earlier tests left running now.
+  const clearRunning = () => db.query(`update class_sessions set status = 'cancelled'
+    where now() between starts_at - interval '1 hour' and ends_at`);
+
+  it('walk-in: no booking, class running now with room -> takes a spot and is matched', async () => {
+    await clearRunning();
+    const { sessionId } = await listedSession({ startsInMinutes: -10, capacity: 5, booked: 2 });
+    const r = await checkin('ev-walkin', '1000000000009');
+    expect(r).toMatchObject({ matched: true, walk_in: true, session_id: sessionId, reason: null });
+    expect(await booked(sessionId)).toBe(3);
+    const { rows } = await db.query(`select status, holds_spot, walk_in, answered_at is not null answered from wellhub_bookings where id = $1`, [r.booking_id]);
+    expect(rows[0]).toEqual({ status: 'attended', holds_spot: true, walk_in: true, answered: true });
+    // Wellhub sends it again: same answer, no second spot.
+    expect(await checkin('ev-walkin', '1000000000009')).toMatchObject({ matched: true, walk_in: true, repeat: true });
+    expect(await booked(sessionId)).toBe(3);
+    const [{ ro }] = await as<{ ro: { wellhub: { walk_in: boolean }[] } }>(db, user(admin), `select staff_roster($1) ro`, [sessionId]);
+    expect(ro.wellhub).toEqual([expect.objectContaining({ walk_in: true, status: 'attended' })]);
+  });
+
+  it('walk-in into a full class, or with nothing running, is recorded but not matched', async () => {
+    await clearRunning();
+    const { sessionId } = await listedSession({ startsInMinutes: -10, capacity: 2, booked: 2 });
+    expect(await checkin('ev-full', '1000000000004')).toMatchObject({ matched: false, walk_in: false, reason: 'class_full' });
+    expect(await booked(sessionId)).toBe(2);
+    await db.query(`update class_sessions set status = 'cancelled' where id = $1`, [sessionId]);
+    // Only classes listed on Wellhub count: a workshop running now is ignored.
+    const style = (await db.query(`select id from dance_styles order by sort_order limit 1`)).rows[0].id;
+    await db.query(`insert into class_sessions (title, style_id, starts_at, ends_at, capacity, is_special)
+      values ('Workshop', $1, now() - interval '5 minutes', now() + interval '55 minutes', 20, true)`, [style]);
+    expect(await checkin('ev-nothing', '1000000000005')).toMatchObject({ matched: false, reason: 'no_class' });
+    const { rows } = await db.query(`select unmatched_reason from wellhub_checkins where event_id = 'ev-nothing'`);
+    expect(rows[0].unmatched_reason).toBe('no_class');
+    await db.query(`delete from class_sessions where title = 'Workshop'`);
   });
 
   it('members and staff cannot call the Wellhub functions or read its tables; admins can read', async () => {

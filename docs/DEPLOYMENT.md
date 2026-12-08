@@ -235,11 +235,13 @@ How it fits together:
     Wellhub rejects bookings it hasn't heard back about within 15 minutes; if our
     answer never got through, the spot is given back.
   - **booking cancelled / late cancelled**: frees the spot.
-  - **check-in**: matched to the user's Wellhub booking for a class from 1 hour
-    before it starts until it ends, marked as checked in, and validated with
-    the Access Control API (the validated visit is what Wellhub pays for). A
-    check-in with no matching booking is recorded (`wellhub_checkins`) but not
-    validated.
+  - **check-in**: for a class running now (from 1 hour before it starts until
+    it ends). With a Wellhub booking, they're marked as checked in. Without one
+    (a walk-in), they take a free spot in that class if there is room and are
+    marked as checked in (shown as "walk-in" on the class list). Either way the
+    visit is validated with the Access Control API (the validated visit is what
+    Wellhub pays for). With no class running, or a full class, the check-in is
+    recorded (`wellhub_checkins.unmatched_reason`) but not validated.
 - Everything is stored per environment (`sandbox` / `production`), so test data
   never mixes with live data. Admins can read the `wellhub_*` tables.
 

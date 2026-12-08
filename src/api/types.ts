@@ -161,6 +161,8 @@ export interface WellhubRosterEntry {
   checked_in_at: string | null;
   booked_at: string;
   environment: 'sandbox' | 'production';
+  /** Checked in at the studio without booking first. */
+  walk_in?: boolean;
 }
 
 export interface MemberMatch {

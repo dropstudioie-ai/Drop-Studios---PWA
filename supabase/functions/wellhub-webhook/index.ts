@@ -5,9 +5,10 @@
 // Booking requested: take a spot if there is one, then answer Wellhub (RESERVED or REJECTED) straight
 // away. Wellhub rejects the booking itself if it has no answer within 15 minutes; wellhub-sync retries
 // any answer that didn't get through and gives the spot back if it never did.
-// Check-in: matched to the user's Wellhub booking for a class running now, marked as here and validated
-// with the Access Control API (that is what Wellhub pays for). A check-in without a matching booking is
-// recorded but not validated.
+// Check-in: matched to the user's Wellhub booking for a class running now, or, without a booking, given a
+// free spot in that class (walk-in). Either way they're marked as here and the visit is validated with the
+// Access Control API (that is what Wellhub pays for). With no class running, or a full one, the check-in
+// is recorded but not validated.
 import { adminClient } from '../_shared/http.ts';
 import { parseWellhubEvent, verifyWellhubSignature, wellhubApi, wellhubConfig } from '../_shared/wellhub.ts';
 import { runSync, sendAnswer, validateCheckin } from '../_shared/wellhubSync.ts';
@@ -94,6 +95,10 @@ Deno.serve(async (req) => {
   }
   let validated = data.validated as boolean;
   if (data.matched && !validated) validated = await validateCheckin(db, api, data.checkin_id, event.user.id);
-  if (!data.matched) console.warn('Wellhub check-in without a matching booking', event.user.id, event.at.toISOString());
-  return done({ checkin: data.checkin_id, matched: data.matched, validated });
+  if (!data.matched) console.warn(`Wellhub check-in not confirmed (${data.reason})`, event.user.id, event.at.toISOString());
+  // A walk-in took a spot: tell Wellhub the class has one fewer.
+  if (data.walk_in && !data.repeat && data.session_id) {
+    await runSync(db, api, cfg, { onlySessionId: data.session_id }).catch((e) => console.error('wellhub count update failed', e.message));
+  }
+  return done({ checkin: data.checkin_id, matched: data.matched, walk_in: data.walk_in, reason: data.reason ?? null, validated });
 });

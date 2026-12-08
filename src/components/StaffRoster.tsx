@@ -205,8 +205,9 @@ export function bookedBreakdown(booked: number, friends: number, wellhub: number
 }
 
 /**
- * Wellhub users booked through the Wellhub app. They check in with Wellhub's own app at the studio,
- * which marks them here automatically; they have no Drop account, so there is nothing to tap.
+ * Wellhub users booked through the Wellhub app, plus walk-ins who checked in without booking while there
+ * was room. They check in with Wellhub's own app at the studio, which marks them here automatically;
+ * they have no Drop account, so there is nothing to tap.
  */
 function WellhubGuests({ list }: { list: WellhubRosterEntry[] }) {
   const here = list.filter((w) => w.status === 'attended').length;
@@ -221,7 +222,7 @@ function WellhubGuests({ list }: { list: WellhubRosterEntry[] }) {
               <p className="font-semibold">{w.full_name}</p>
               <p className="text-xs text-muted">
                 {w.status === 'attended'
-                  ? <span className="font-bold text-success">Checked in on Wellhub{w.checked_in_at ? ` at ${fmt.time(w.checked_in_at)}` : ''}</span>
+                  ? <span className="font-bold text-success">Checked in on Wellhub{w.checked_in_at ? ` at ${fmt.time(w.checked_in_at)}` : ''}{w.walk_in ? ' · walk-in, no booking' : ''}</span>
                   : 'Booked on Wellhub · checks in with the Wellhub app'}
                 {w.environment === 'sandbox' ? ' · TEST' : ''}
               </p>

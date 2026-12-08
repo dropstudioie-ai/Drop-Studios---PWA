@@ -56,6 +56,8 @@ create table if not exists public.wellhub_bookings (
   requested_at timestamptz not null default now(),
   cancelled_at timestamptz,
   checked_in_at timestamptz,
+  -- Checked in at the studio without booking first: took a free spot at the door.
+  walk_in boolean not null default false,
   unique (environment, booking_number)
 );
 create index if not exists wellhub_bookings_session_idx on public.wellhub_bookings (session_id);
@@ -87,6 +89,8 @@ create table if not exists public.wellhub_checkins (
   -- Access Control API: a validated check-in is what Wellhub pays the studio for.
   validated_at timestamptz,
   validate_error text,
+  -- Why a check-in wasn't confirmed: no_class (nothing running now) or class_full.
+  unmatched_reason text,
   created_at timestamptz not null default now(),
   unique (environment, event_id)
 );
@@ -229,9 +233,12 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Check-in from the Wellhub app. Matches the user's Wellhub booking for a class running now (from 1 hour
--- before it starts, like the studio's own check-in, until it ends) and marks them as here. Returns whether
--- it matched: only matched check-ins are validated automatically.
+-- Check-in from the Wellhub app, for a class running now (from 1 hour before it starts, like the studio's
+-- own check-in, until it ends):
+--  * with a Wellhub booking for it: marked as here;
+--  * without one (a walk-in): takes a free spot in that class and is marked as here;
+--  * nothing running, or the class is full: recorded, not matched.
+-- Only matched check-ins are validated with Wellhub (validation is what Wellhub pays for).
 -- ---------------------------------------------------------------------------
 create or replace function public.wellhub_record_checkin(p_env text, p_event_id text, p_user_id text, p_name text, p_email text,
   p_product_id bigint, p_at timestamptz, p_booking_number text default null)
@@ -239,25 +246,58 @@ returns jsonb language plpgsql security definer set search_path = public, pg_tem
 declare
   c public.wellhub_checkins;
   b public.wellhub_bookings;
+  s public.class_sessions;
+  m public.wellhub_slots;
+  v_reason text;
+  v_walk_in boolean := false;
 begin
   select * into c from public.wellhub_checkins where environment = p_env and event_id = p_event_id;
   if found then
     return jsonb_build_object('checkin_id', c.id, 'booking_id', c.booking_id, 'session_id', c.session_id,
-      'matched', c.booking_id is not null, 'validated', c.validated_at is not null, 'repeat', true);
+      'matched', c.booking_id is not null, 'validated', c.validated_at is not null, 'reason', c.unmatched_reason,
+      'walk_in', coalesce((select walk_in from public.wellhub_bookings where id = c.booking_id), false), 'repeat', true);
   end if;
 
   select wb.* into b
-    from public.wellhub_bookings wb join public.class_sessions s on s.id = wb.session_id
+    from public.wellhub_bookings wb join public.class_sessions cs on cs.id = wb.session_id
    where wb.environment = p_env and wb.wellhub_user_id = p_user_id and wb.status in ('reserved', 'attended')
-     and s.status = 'scheduled'
-     and p_at between s.starts_at - interval '1 hour' and s.ends_at
+     and cs.status = 'scheduled'
+     and p_at between cs.starts_at - interval '1 hour' and cs.ends_at
      and (p_booking_number is null or wb.booking_number = p_booking_number)
-   order by (wb.status = 'reserved') desc, abs(extract(epoch from s.starts_at - p_at))
+   order by (wb.status = 'reserved') desc, abs(extract(epoch from cs.starts_at - p_at))
    limit 1
    for update of wb;
 
-  insert into public.wellhub_checkins (environment, event_id, wellhub_user_id, full_name, email, product_id, checked_in_at, booking_id, session_id)
-  values (p_env, p_event_id, p_user_id, nullif(left(p_name, 120), ''), nullif(left(p_email, 200), ''), p_product_id, p_at, b.id, b.session_id)
+  if b.id is null then
+    -- Walk-in: the listed class running now that is nearest in time (it must be on Wellhub, so never a workshop).
+    select cs.* into s
+      from public.class_sessions cs
+      join public.wellhub_slots ws on ws.session_id = cs.id and ws.environment = p_env
+     where cs.status = 'scheduled' and not cs.is_special
+       and p_at between cs.starts_at - interval '1 hour' and cs.ends_at
+     order by abs(extract(epoch from cs.starts_at - p_at))
+     limit 1
+     for update of cs;
+    if s.id is null then
+      v_reason := 'no_class';
+    elsif s.booked_count >= s.capacity then
+      v_reason := 'class_full';
+    else
+      select * into m from public.wellhub_slots where environment = p_env and session_id = s.id;
+      insert into public.wellhub_bookings (environment, booking_number, session_id, wellhub_slot_id, wellhub_class_id, wellhub_user_id,
+        full_name, email, status, holds_spot, answer, answered_at, checked_in_at, walk_in)
+      values (p_env, 'WALKIN-' || p_event_id, s.id, m.wellhub_slot_id, m.wellhub_class_id, p_user_id,
+        nullif(left(p_name, 120), ''), nullif(left(p_email, 200), ''), 'attended', true, 'RESERVED', now(), p_at, true)
+      returning * into b;
+      update public.class_sessions set booked_count = booked_count + 1 where id = s.id;
+      v_walk_in := true;
+    end if;
+  end if;
+
+  insert into public.wellhub_checkins (environment, event_id, wellhub_user_id, full_name, email, product_id, checked_in_at,
+    booking_id, session_id, unmatched_reason)
+  values (p_env, p_event_id, p_user_id, nullif(left(p_name, 120), ''), nullif(left(p_email, 200), ''), p_product_id, p_at,
+    b.id, b.session_id, v_reason)
   returning * into c;
 
   if b.id is not null and b.status = 'reserved' then
@@ -265,7 +305,7 @@ begin
   end if;
 
   return jsonb_build_object('checkin_id', c.id, 'booking_id', b.id, 'session_id', b.session_id,
-    'matched', b.id is not null, 'validated', false, 'repeat', false);
+    'matched', b.id is not null, 'validated', false, 'reason', v_reason, 'walk_in', v_walk_in, 'repeat', false);
 end;
 $$;
 
@@ -302,7 +342,7 @@ begin
   return v || jsonb_build_object('wellhub', coalesce((
     select jsonb_agg(jsonb_build_object(
         'id', wb.id, 'full_name', coalesce(wb.full_name, 'Wellhub member'), 'status', wb.status,
-        'checked_in_at', wb.checked_in_at, 'booked_at', wb.requested_at, 'environment', wb.environment)
+        'checked_in_at', wb.checked_in_at, 'booked_at', wb.requested_at, 'environment', wb.environment, 'walk_in', wb.walk_in)
       order by wb.full_name)
     from public.wellhub_bookings wb
     where wb.session_id = p_session_id and wb.holds_spot
