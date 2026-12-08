@@ -153,10 +153,15 @@ export function Safeguarding() {
             when they add a teen to their Drop account. Tusla can have a copy on request. We review it at least every two years, and sooner
             if our service or the law changes, or after any incident.
           </p>
+          <p className="mt-3">
+            Everyone at Drop also follows our <Link className="font-semibold text-brand-700" to="/code-of-behaviour">Code of Behaviour</Link>,
+            which sets out how members, teachers, teens, parents and studio hirers behave in the studio.
+          </p>
         </section>
       </div>
       <p className="mt-10 border-t border-line pt-6 text-sm text-muted">
-        See also our <Link className="font-semibold text-brand-700" to="/terms">Terms & Conditions</Link> and{' '}
+        See also our <Link className="font-semibold text-brand-700" to="/code-of-behaviour">Code of Behaviour</Link>,{' '}
+        <Link className="font-semibold text-brand-700" to="/terms">Terms & Conditions</Link> and{' '}
         <Link className="font-semibold text-brand-700" to="/privacy">Privacy Policy</Link>.
       </p>
     </article>

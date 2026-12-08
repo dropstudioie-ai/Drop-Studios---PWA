@@ -87,6 +87,7 @@ export function Layout() {
             <Link to="/terms" className="hover:text-ink">Terms</Link>
             <Link to="/privacy" className="hover:text-ink">Privacy</Link>
             <Link to="/safeguarding" className="hover:text-ink">Safeguarding</Link>
+            <Link to="/code-of-behaviour" className="hover:text-ink">Code of Behaviour</Link>
           </div>
         </div>
       </footer>
