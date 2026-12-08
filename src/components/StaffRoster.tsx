@@ -233,6 +233,16 @@ function WellhubGuests({ list, canMark, isAdmin, onChanged }: { list: WellhubRos
   return (
     <section>
       <h3 className="mb-1 text-sm font-black uppercase tracking-wide text-ink">Wellhub ({list.length}){here > 0 ? ` · ${here} checked in` : ''}</h3>
+      <details className="mb-2 text-xs text-muted">
+        <summary className="cursor-pointer font-semibold text-ink-soft">How Wellhub guests check in</summary>
+        <ul className="mt-1 list-disc space-y-1 pl-4">
+          <li>Wellhub guests check themselves in on the Wellhub app when they arrive. They then turn green here on their own, with “Visit confirmed by Wellhub”.</li>
+          <li>Someone with no booking can check in on the app if the class has space. They appear here as a walk-in.</li>
+          <li>If a guest is here but not green, ask them to check in on the Wellhub app. Wellhub only pays Drop for visits checked in on the app.</li>
+          <li>Use <strong>Check in</strong> only if their app isn’t working. It marks them as here, but the visit stays “not confirmed” until they check in on the app.</li>
+          <li>Wellhub guests have no profile photo here, so ask their name.</li>
+        </ul>
+      </details>
       <ul className="space-y-2">
         {list.map((w) => {
           const isHere = w.status === 'attended';

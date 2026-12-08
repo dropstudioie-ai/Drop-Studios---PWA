@@ -20,6 +20,12 @@ export const STUDIO = {
 } as const;
 
 /** Date shown on the Terms and Privacy pages. Update it whenever they change. */
+/**
+ * Show Wellhub to the public (the Wellhub page link in the footer and on Memberships).
+ * Keep false until Drop is live on Wellhub. The /wellhub page itself can be previewed either way.
+ */
+export const WELLHUB_ON_SITE = false;
+
 export const POLICIES_UPDATED = '2026-12-08';
 
 /**

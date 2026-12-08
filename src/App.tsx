@@ -11,6 +11,7 @@ import Memberships from './pages/Memberships';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth';
 import { Privacy, Terms } from './pages/Legal';
 import { Safeguarding } from './pages/Safeguarding';
+import { WellhubInfo } from './pages/WellhubInfo';
 import { CodeOfBehaviour } from './pages/CodeOfBehaviour';
 
 const Checkout = lazy(() => import('./pages/Checkout'));
@@ -90,6 +91,7 @@ export default function App() {
                 <Route path="terms" element={<Terms />} />
                 <Route path="privacy" element={<Privacy />} />
                 <Route path="safeguarding" element={<Safeguarding />} />
+                <Route path="wellhub" element={<WellhubInfo />} />
                 <Route path="code-of-behaviour" element={<CodeOfBehaviour />} />
                 <Route path="app" element={<GetApp />} />
                 <Route path="gift" element={<GiftShop />} />
