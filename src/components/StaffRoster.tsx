@@ -16,6 +16,8 @@ import { TeenBadge, TeenRosterInfo } from './TeenRosterInfo';
 import { RosterMemberProfile } from './RosterMemberProfile';
 import { CancelSessionSheet, EditSessionSheet } from './SessionAdminSheets';
 import { ErrorNotice, Notice, PageSpinner, Sheet, Spinner, useToast } from './ui';
+import { wellhubStaff } from '../lib/wellhub';
+import { messageFor } from '../domain/messages';
 
 const KIND_LABEL: Record<RosterEntry['kind'], string> = { membership: 'Membership', drop_in: 'Drop In', ticket: 'Ticket', staff: 'Instructor · free' };
 const STATUS_LABEL: Record<string, string> = {
@@ -177,7 +179,7 @@ export function StaffRoster({ sessionId, onClose, onChanged, isAdmin = false, st
             </section>
           ))}
 
-          {wellhub.length > 0 && <WellhubGuests list={wellhub} />}
+          {wellhub.length > 0 && <WellhubGuests list={wellhub} canMark={started} isAdmin={isAdmin} onChanged={() => { void roster.reload(); onChanged?.(); }} />}
 
           {r.status === 'scheduled' && Date.now() - new Date(r.ends_at).getTime() < (isAdmin ? 14 * 86_400_000 : 20 * 60_000) && (
             <AddMember sessionId={sessionId} onAdded={() => { void roster.reload(); onChanged?.(); }} />
@@ -206,29 +208,56 @@ export function bookedBreakdown(booked: number, friends: number, wellhub: number
 
 /**
  * Wellhub users booked through the Wellhub app, plus walk-ins who checked in without booking while there
- * was room. They check in with Wellhub's own app at the studio, which marks them here automatically;
- * they have no Drop account, so there is nothing to tap.
+ * was room. Normally they check in with the Wellhub app at the studio, which marks them here by itself.
+ * If their phone fails, their teacher can check them in by hand; Wellhub still only pays once the visit
+ * is confirmed, which needs their check-in on the Wellhub app. Admins can cancel a Wellhub booking.
  */
-function WellhubGuests({ list }: { list: WellhubRosterEntry[] }) {
+function WellhubGuests({ list, canMark, isAdmin, onChanged }: { list: WellhubRosterEntry[]; canMark: boolean; isAdmin: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
   const here = list.filter((w) => w.status === 'attended').length;
+  const run = async (id: string, fn: () => Promise<unknown>) => {
+    setBusy(id);
+    try { await fn(); onChanged(); } catch (e) { toast(messageFor((e as { code?: string }).code ?? (e as Error).message, (e as Error).message), 'error'); } finally { setBusy(null); }
+  };
+  const checkIn = (w: WellhubRosterEntry) => run(w.id, async () => {
+    const r = await wellhubStaff.checkIn(w.id);
+    toast(r.confirmed ? `${w.full_name} checked in · confirmed by Wellhub` : `${w.full_name} checked in. Wellhub hasn’t confirmed the visit: ask them to check in on the Wellhub app too, or Wellhub won’t pay for it.`, r.confirmed ? undefined : 'error');
+  });
+  const undo = (w: WellhubRosterEntry) => run(w.id, () => wellhubStaff.undoCheckIn(w.id));
+  const cancel = (w: WellhubRosterEntry) => {
+    const reason = window.prompt(`Cancel ${w.full_name}’s Wellhub booking? Wellhub will tell them. Reason (recorded):`);
+    if (!reason?.trim()) return;
+    void run(w.id, async () => { await wellhubStaff.cancel(w.id, reason.trim()); toast('Wellhub booking cancelled.'); });
+  };
   return (
     <section>
       <h3 className="mb-1 text-sm font-black uppercase tracking-wide text-ink">Wellhub ({list.length}){here > 0 ? ` · ${here} checked in` : ''}</h3>
       <ul className="space-y-2">
-        {list.map((w) => (
-          <li key={w.id} className={`flex items-center gap-3 rounded-2xl p-3 ${w.status === 'attended' ? 'border-2 border-success bg-success/10' : 'border border-line'}`}>
-            <Avatar path={null} name={w.full_name} size={44} />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{w.full_name}</p>
-              <p className="text-xs text-muted">
-                {w.status === 'attended'
-                  ? <span className="font-bold text-success">Checked in on Wellhub{w.checked_in_at ? ` at ${fmt.time(w.checked_in_at)}` : ''}{w.walk_in ? ' · walk-in, no booking' : ''}</span>
-                  : 'Booked on Wellhub · checks in with the Wellhub app'}
-                {w.environment === 'sandbox' ? ' · TEST' : ''}
-              </p>
-            </div>
-          </li>
-        ))}
+        {list.map((w) => {
+          const isHere = w.status === 'attended';
+          return (
+            <li key={w.id} className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 ${isHere ? 'border-2 border-success bg-success/10' : 'border border-line'}`}>
+              <Avatar path={null} name={w.full_name} size={44} />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{w.full_name} <span className="chip ml-1 bg-canvas align-middle text-xs text-ink">Wellhub{w.environment === 'sandbox' ? ' · TEST' : ''}</span></p>
+                <p className="text-xs text-muted">
+                  {isHere
+                    ? <span className="font-bold text-success">Checked in{w.checked_in_at ? ` at ${fmt.time(w.checked_in_at)}` : ''} · {w.manual ? 'by staff' : 'on the Wellhub app'}{w.walk_in ? ' · walk-in, no booking' : ''}</span>
+                    : 'Booked on Wellhub · checks in with the Wellhub app'}
+                </p>
+                {isHere && (w.confirmed
+                  ? <p className="text-xs font-semibold text-success">✓ Visit confirmed by Wellhub</p>
+                  : <p className="text-xs font-semibold text-danger">Not confirmed by Wellhub yet{w.manual ? ': they need to check in on the Wellhub app as well' : ''}</p>)}
+              </div>
+              <div className="flex gap-1">
+                {canMark && !isHere && <button className="btn-sm btn bg-success text-white" disabled={busy === w.id} onClick={() => void checkIn(w)}>Check in</button>}
+                {isHere && w.manual && !w.confirmed && <button className="btn-sm btn-ghost text-muted" disabled={busy === w.id} onClick={() => void undo(w)}>Not here</button>}
+                {isAdmin && !isHere && <button className="btn-sm btn-ghost text-danger" disabled={busy === w.id} onClick={() => cancel(w)}>Cancel</button>}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

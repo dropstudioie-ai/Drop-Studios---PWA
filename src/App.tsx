@@ -24,6 +24,7 @@ const AdminGifts = lazy(() => import('./pages/admin/Gifts'));
 const Rent = lazy(() => import('./pages/Rent'));
 const AdminRentals = lazy(() => import('./pages/admin/Rentals'));
 const AdminFinance = lazy(() => import('./pages/admin/Finance'));
+const AdminWellhub = lazy(() => import('./pages/admin/Wellhub'));
 const AdminCalendar = lazy(() => import('./pages/admin/Calendar'));
 const GetApp = lazy(() => import('./pages/GetApp'));
 const YearReview = lazy(() => import('./pages/YearReview'));
@@ -117,6 +118,7 @@ export default function App() {
                   <Route path="gifts" element={<AdminGifts />} />
                   <Route path="rentals" element={<AdminRentals />} />
                   <Route path="finance" element={<AdminFinance />} />
+                  <Route path="wellhub" element={<AdminWellhub />} />
                   <Route path="calendar" element={<AdminCalendar />} />
                   <Route path="customers" element={<AdminCustomers />} />
                   <Route path="plans" element={<AdminPlans />} />

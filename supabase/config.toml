@@ -48,3 +48,6 @@ verify_jwt = false
 
 [functions.wellhub-sync]
 verify_jwt = false
+
+[functions.wellhub-staff]
+verify_jwt = true

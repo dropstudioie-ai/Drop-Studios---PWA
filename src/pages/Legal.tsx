@@ -267,6 +267,9 @@ export function PrivacyContent() {
         <p className="mt-3">
           Square also uses payment data for its own fraud-prevention and legal obligations. We may share data with authorities where the law requires it.
         </p>
+        <p className="mt-3">
+          If you book through Wellhub, we exchange booking and attendance details with Wellhub (see section 10).
+        </p>
       </section>
 
       <section>
@@ -283,6 +286,7 @@ export function PrivacyContent() {
           <li>Account, date of birth, profile photo, membership and booking data: while your account is open. If you ask us to delete your account, we delete or anonymise it within 30 days.</li>
           <li>Payment and accounting records: 6 years, as required by Irish tax law.</li>
           <li>Email preferences: until you change them or close your account.</li>
+          <li>Wellhub bookings and visits: see section 10.</li>
         </ul>
       </section>
 
@@ -314,7 +318,29 @@ export function PrivacyContent() {
       </section>
 
       <section>
-        <h2>10. Security</h2>
+        <h2>10. If you come to Drop through Wellhub</h2>
+        <p>
+          Wellhub (formerly Gympass) is an employee wellbeing platform. If you book or check in at Drop with Wellhub, Wellhub is a separate
+          company that decides how it uses your data under its own privacy notice. This section covers what Drop does with the details it
+          receives.
+        </p>
+        <ul>
+          <li><strong>What Wellhub sends us:</strong> your name, email address and Wellhub ID, the Drop classes you book or cancel, and your
+            check-ins at the studio. Wellhub also sends where your phone was when you checked in, and sometimes your phone number; we don’t keep either.</li>
+          <li><strong>What we send Wellhub:</strong> our class times and free spaces, whether your booking is accepted, and confirmation of your
+            visit, which is how Wellhub pays the studio.</li>
+          <li><strong>Why:</strong> to give you the class you booked, let your teacher see your name on the class list, check you in, and be
+            paid for your visit (our legitimate interest in running the studio and keeping accounting records).</li>
+          <li><strong>If you also have a Drop account</strong>, we match it by email address to see how many Wellhub visitors go on to join
+            Drop (our legitimate interest in understanding our business). You can object to this at any time by emailing us.</li>
+          <li>We don’t send Wellhub members marketing and don’t add them to our mailing list.</li>
+          <li><strong>How long we keep it:</strong> Wellhub’s messages to us for 90 days; your name and email for 12 months after your class;
+            your Wellhub ID and the record of your bookings and visits for 6 years, as accounting records for Wellhub’s payments to the studio.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>11. Security</h2>
         <p>
           Data is sent over encrypted connections and stored with access controls, so each customer can see only their own records and only
           authorised staff can see customer accounts.
@@ -322,7 +348,7 @@ export function PrivacyContent() {
       </section>
 
       <section>
-        <h2>11. Changes</h2>
+        <h2>12. Changes</h2>
         <p>We’ll update this page if how we use your data changes, and tell you about significant changes through the app or by email.</p>
       </section>
     </>

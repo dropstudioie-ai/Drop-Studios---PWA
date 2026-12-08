@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { formatPrice, parseEurosToCents } from '../../domain/money';
 import { ErrorNotice, Field, Notice, PageSpinner, useToast } from '../../components/ui';
 import { Section, Table, Td } from './shared';
+import { WellhubFinance } from './Wellhub';
 
 export interface HistoryRow {
   id: number;
@@ -282,6 +283,8 @@ export default function AdminFinance() {
         </Table>
         <p className="mt-2 text-xs text-muted">Payments taken in the app (card and manual), without test payments. Sales taken on the Square reader in the studio aren’t included.</p>
       </Section>
+
+      <WellhubFinance />
     </div>
   );
 }

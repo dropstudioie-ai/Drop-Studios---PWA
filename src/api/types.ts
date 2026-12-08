@@ -163,6 +163,11 @@ export interface WellhubRosterEntry {
   environment: 'sandbox' | 'production';
   /** Checked in at the studio without booking first. */
   walk_in?: boolean;
+  /** Checked in by staff rather than on the Wellhub app. */
+  manual?: boolean;
+  /** Wellhub validated the visit (what it pays for). */
+  confirmed?: boolean;
+  confirm_error?: string | null;
 }
 
 export interface MemberMatch {

@@ -120,6 +120,19 @@ export function parseWellhubEvent(body: unknown): WellhubEvent {
   return { kind: 'unknown', eventType: type, eventId };
 }
 
+/**
+ * What we keep of a webhook message: everything except where the user was when they checked in
+ * (event_data.location) and their phone number, which we don't need.
+ */
+export function storablePayload(body: unknown): unknown {
+  const b = obj(body);
+  if (!Object.keys(b).length) return body ?? null;
+  const d = { ...obj(b.event_data) };
+  delete d.location;
+  if (d.user) { const u = { ...obj(d.user) }; delete u.phone_number; delete u.phone; d.user = u; }
+  return { ...b, event_data: d };
+}
+
 // ---------------------------------------------------------------------------
 // Payloads
 // ---------------------------------------------------------------------------
@@ -339,12 +352,23 @@ export function wellhubApi(cfg: WellhubConfig, fetchFn: typeof fetch = fetch) {
     /** Validate Booking: our answer to a booking request. Must arrive within 15 minutes. */
     answerBooking: (bookingNumber: string, answer: 'RESERVED' | 'REJECTED', reason?: string | null) =>
       call('PATCH', `/booking/v2${gym}/bookings/${encodeURIComponent(bookingNumber)}`, answerBody(answer, reason)),
+    /**
+     * The studio cancels a booking (status 5, "cancelled by the gym", in Wellhub's docs). The exact
+     * v2 status string is to be confirmed in the sandbox; WELLHUB_GYM_CANCEL_STATUS overrides it.
+     */
+    cancelBookingByGym: (bookingNumber: string, reason: string) =>
+      call('PATCH', `/booking/v2${gym}/bookings/${encodeURIComponent(bookingNumber)}`,
+        { status: gymCancelStatus(), reason: reason.slice(0, 200) || 'Cancelled by the studio' }),
     /** Access Control API: confirms the visit, which is what Wellhub pays for. */
     validateCheckin: (wellhubUserId: string) =>
       call('POST', '/access/v1/validate', { gympass_id: wellhubUserId }, { 'X-Gym-Id': String(cfg.gymId) }),
   };
 }
 export type WellhubApi = ReturnType<typeof wellhubApi>;
+
+export function gymCancelStatus(get: (k: string) => string | undefined = (k) => Deno.env.get(k)): string {
+  return get('WELLHUB_GYM_CANCEL_STATUS')?.trim() || 'CANCELED';
+}
 
 const REJECT_TEXT: Record<string, string> = {
   class_full: 'Class is full',

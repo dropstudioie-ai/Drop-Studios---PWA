@@ -1,7 +1,7 @@
 // deno test --allow-env _shared/wellhub.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import {
-  answerBody, classBody, createdId, eventTime, localIso, parseWellhubDate, parseWellhubEvent, planSync, slotBody, slotFingerprint,
+  answerBody, classBody, gymCancelStatus, storablePayload, createdId, eventTime, localIso, parseWellhubDate, parseWellhubEvent, planSync, slotBody, slotFingerprint,
   verifyWellhubSignature, wellhubApi, wellhubConfig, wellhubSignature,
   type SessionRow, type SlotMapping, type StyleRow,
 } from './wellhub.ts';
@@ -192,4 +192,29 @@ Deno.test('API client: paths, headers and bodies', async () => {
   assertEquals(calls[4].body, { gympass_id: '1000000000001' });
   assertEquals(calls[4].headers['X-Gym-Id'], '891');
   assertEquals(calls[0].headers.Authorization, 'Bearer tok');
+});
+
+Deno.test('stored webhook messages leave out location and phone number', () => {
+  const stored = storablePayload({
+    event_type: 'checkin',
+    event_data: { user: { unique_token: '1', first_name: 'P', phone_number: '447889123456' }, location: { lat: 53.3, lon: -6.2 }, timestamp: 1 },
+  }) as { event_data: Record<string, unknown> & { user: Record<string, unknown> } };
+  assertEquals(stored.event_data.location, undefined);
+  assertEquals(stored.event_data.user, { unique_token: '1', first_name: 'P' });
+  assertEquals(stored.event_data.timestamp, 1);
+  assertEquals(storablePayload(null), null);
+});
+
+Deno.test('studio cancellation: PATCH v2 booking with the gym-cancel status (overridable)', async () => {
+  assertEquals(gymCancelStatus(() => undefined), 'CANCELED');
+  assertEquals(gymCancelStatus(() => 'CANCELLED_BY_GYM'), 'CANCELLED_BY_GYM');
+  let seen: { url: string; body: unknown } | null = null;
+  const fake = (async (url: string, init: RequestInit) => {
+    seen = { url, body: JSON.parse(init.body as string) };
+    return new Response(null, { status: 204 });
+  }) as unknown as typeof fetch;
+  await wellhubApi({ environment: 'sandbox', baseUrl: 'https://w.test', gymId: 891, token: 't', productId: 1 }, fake)
+    .cancelBookingByGym('BK_9', 'Teacher ill');
+  assertEquals(seen!.url, 'https://w.test/booking/v2/gyms/891/bookings/BK_9');
+  assertEquals((seen!.body as { reason: string }).reason, 'Teacher ill');
 });

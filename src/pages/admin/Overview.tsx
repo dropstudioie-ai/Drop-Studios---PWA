@@ -13,6 +13,7 @@ import { Section, Table, Td } from './shared';
 import { useFocus } from '../../lib/focus';
 import { SurveyResults } from './SurveyResults';
 import { REVIEW_FROM } from '../../lib/yearReview';
+import { WellhubOverview } from './Wellhub';
 
 interface Analytics {
   revenue_cents: number;
@@ -65,7 +66,7 @@ export default function Overview() {
 }
 
 function ManagerOverview() {
-  const links: [string, string][] = [['Members', '/admin/customers'], ['Timetable', '/admin/timetable'], ['Bookings', '/admin/bookings'], ['Events', '/admin/events'],
+  const links: [string, string][] = [['Members', '/admin/customers'], ['Timetable', '/admin/timetable'], ['Bookings', '/admin/bookings'], ['Wellhub', '/admin/wellhub'], ['Events', '/admin/events'],
     ['Instructors', '/admin/instructors'], ['Styles', '/admin/styles'], ['Audit log', '/admin/audit'], ['Settings', '/admin/settings']];
   return (
     <div>
@@ -75,8 +76,15 @@ function ManagerOverview() {
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {links.map(([label, to]) => <Link key={to} to={to} className="card p-4 text-center font-semibold hover:shadow-md">{label}</Link>)}
       </div>
+      <ManagerWellhub />
     </div>
   );
+}
+
+/** Managers: the last 30 days of Wellhub (counts only; money stays with full admins). */
+function ManagerWellhub() {
+  const today = localDateKey(new Date());
+  return <WellhubOverview from={addDaysToKey(today, -29)} to={today} />;
 }
 
 function SalesOverview() {
@@ -133,6 +141,8 @@ function SalesOverview() {
               <Stat label="Workshop tickets" value={String(t.tickets_sold)} note={`${formatPrice(t.ticket_revenue_cents, 'EUR', { forceDecimals: true })} revenue`} />
             </div>
           )}
+
+          <WellhubOverview from={from} to={to} />
 
           <div className="mt-8">
             <Section title="Revenue by plan">

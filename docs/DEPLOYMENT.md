@@ -242,11 +242,34 @@ How it fits together:
     visit is validated with the Access Control API (the validated visit is what
     Wellhub pays for). With no class running, or a full class, the check-in is
     recorded (`wellhub_checkins.unmatched_reason`) but not validated.
+- `wellhub-staff` (signed-in staff): from the class list, a teacher checks a
+  Wellhub guest in by hand (Wellhub still only pays once the guest has checked
+  in on the Wellhub app too) or undoes it; an admin cancels a Wellhub booking
+  (Wellhub is told first). From Admin → Wellhub, an admin resends a booking
+  answer or asks Wellhub again to confirm a visit.
 - Everything is stored per environment (`sandbox` / `production`), so test data
-  never mixes with live data. Admins can read the `wellhub_*` tables.
+  never mixes with live data.
+
+Reports:
+- **Admin → Wellhub** (all admins): for any dates, live or test, everything on
+  bookings, visits, walk-ins, no-shows, cancellations, bookings turned down,
+  people (new, returning, who became Drop members), by style, teacher, day and
+  time, every class, booking and check-in, with spreadsheet downloads, plus
+  anything that needs a look. Finance admins also see money: the per-visit rate
+  from the Wellhub contract (dated, entered there), estimated earnings, payouts
+  recorded per month against the estimate, and what converted members spent.
+  Managers see counts and names only.
+- **Overview** shows a Wellhub summary for the chosen dates, **Finance** a
+  Wellhub month-by-month table, **Bookings** a "Wellhub bookings" filter.
+
+Data kept (Privacy Policy section 10; `wellhub_cleanup`, daily at 03:41):
+Wellhub's raw messages 90 days (stored without location or phone number);
+names and emails 12 months after the class; Wellhub IDs and the booking and
+visit records 6 years.
 
 Setup (sandbox first):
-1. Apply migration `20270112000001_wellhub.sql`.
+1. Apply migrations `20270112000001_wellhub.sql` and
+   `20270112000002_wellhub_admin.sql`.
 2. Save the secrets (the API token and webhook secret come from Wellhub; never
    commit them or put them in Vercel):
    ```bash
@@ -255,10 +278,13 @@ Setup (sandbox first):
    ```
    `WELLHUB_PRODUCT_ID` is only needed if the gym has more than one product
    (`GET /setup/v1/gyms/<gym>/products`); with one, it is picked automatically.
+   `WELLHUB_GYM_CANCEL_STATUS` sets the status sent when the studio cancels a
+   Wellhub booking (default `CANCELED`; confirm the exact value in the sandbox).
 3. Deploy:
    ```bash
    npx supabase functions deploy wellhub-sync --no-verify-jwt
    npx supabase functions deploy wellhub-webhook --no-verify-jwt
+   npx supabase functions deploy wellhub-staff
    ```
 4. Check the plan without changing anything on Wellhub, then run it for real:
    ```bash
@@ -283,6 +309,8 @@ Setup (sandbox first):
    (1000000000001–1000000000010). Each should appear on the class list.
 8. Going live: production token, gym id and webhook secret from Wellhub,
    `WELLHUB_ENV=production`, then repeat steps 4–6.
+9. Finance: in Admin → Wellhub, add the per-visit rate from the Wellhub
+   contract, and record each monthly payout when Wellhub's statement arrives.
 
 ## 9. "Get the app" link
 

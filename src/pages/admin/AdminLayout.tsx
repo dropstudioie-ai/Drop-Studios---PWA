@@ -8,6 +8,7 @@ const TABS = [
   ['finance', 'Finance'],
   ['timetable', 'Timetable'],
   ['bookings', 'Bookings'],
+  ['wellhub', 'Wellhub'],
   ['events', 'Events'],
   ['feedback', 'Feedback'],
   ['thamires', 'Thamires'],

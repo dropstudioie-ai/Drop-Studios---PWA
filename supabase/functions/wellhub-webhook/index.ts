@@ -10,7 +10,7 @@
 // Access Control API (that is what Wellhub pays for). With no class running, or a full one, the check-in
 // is recorded but not validated.
 import { adminClient } from '../_shared/http.ts';
-import { parseWellhubEvent, verifyWellhubSignature, wellhubApi, wellhubConfig } from '../_shared/wellhub.ts';
+import { parseWellhubEvent, storablePayload, verifyWellhubSignature, wellhubApi, wellhubConfig } from '../_shared/wellhub.ts';
 import { runSync, sendAnswer, validateCheckin } from '../_shared/wellhubSync.ts';
 
 Deno.serve(async (req) => {
@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
   if (seen?.outcome) return Response.json({ received: true, repeat: true });
   if (!seen) {
     const eventType = event.kind === 'unknown' ? event.eventType || 'unknown' : event.kind;
-    await db.from('wellhub_events').insert({ environment: env, event_id: event.eventId, event_type: eventType, payload: body });
+    await db.from('wellhub_events').insert({ environment: env, event_id: event.eventId, event_type: eventType, payload: storablePayload(body) });
   }
   const done = async (outcome: Record<string, unknown>) => {
     await db.from('wellhub_events').update({ outcome }).eq('environment', env).eq('event_id', event.eventId);

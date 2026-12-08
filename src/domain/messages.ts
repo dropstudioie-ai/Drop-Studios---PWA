@@ -159,6 +159,14 @@ const MESSAGES: Record<string, string> = {
   rental_rules_required: 'Please read and accept the house rules to book.',
   rental_invalid_addons: 'Please check the add-ons (the DJ can’t be longer than the booking; promotion is for parties).',
   rental_slot_taken: 'The studio is rented at that time. Please choose another time.',
+  too_early_to_check_in: 'Check-in opens 1 hour before class.',
+  too_late_to_check_in: 'It’s too late to check in for this class.',
+  already_checked_in: 'Already checked in.',
+  only_manual_check_ins: 'Only check-ins made by staff can be undone.',
+  already_confirmed_by_wellhub: 'Wellhub has already confirmed this visit, so it can’t be undone.',
+  wellhub_not_configured: 'Wellhub isn’t set up on the server yet.',
+  wellhub_refused: 'Wellhub didn’t accept that. Please try again, or check the Wellhub tab.',
+  wrong_environment: 'This booking is from the Wellhub test system, which isn’t the one connected now.',
   rental_reschedule_price_higher: 'That time costs more than your booking. Please cancel and book the new time, or contact the studio.',
 };
 
