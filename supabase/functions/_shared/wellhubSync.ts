@@ -25,10 +25,17 @@ export async function studioRules(db: SupabaseClient): Promise<StudioRules> {
   };
 }
 
+// The gym's product rarely changes: remember it while this function instance is warm, so each
+// booking doesn't cost an extra call to Wellhub.
+const productCache = new Map<string, number>();
+
 export async function resolveProductId(cfg: WellhubConfig, api: WellhubApi): Promise<number> {
   if (cfg.productId) return cfg.productId;
+  const key = `${cfg.environment}:${cfg.gymId}`;
+  const cached = productCache.get(key);
+  if (cached) return cached;
   const products = await api.products();
-  if (products.length === 1) return products[0].product_id;
+  if (products.length === 1) { productCache.set(key, products[0].product_id); return products[0].product_id; }
   throw new Error(`Set WELLHUB_PRODUCT_ID: the gym has ${products.length} products (${products.map((p) => `${p.product_id} ${p.name}`).join(', ')})`);
 }
 

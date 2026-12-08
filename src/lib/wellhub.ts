@@ -107,3 +107,26 @@ export const WELLHUB_STATUS: Record<string, string> = {
 export const WELLHUB_UNMATCHED: Record<string, string> = {
   no_class: 'No class on at that time', class_full: 'Class was full', unknown: 'Not matched',
 };
+
+/**
+ * Plain English for an error saved from a call to Wellhub ("403: {...}" or "network: ...").
+ * The raw text stays in the database for troubleshooting.
+ */
+export function wellhubErrorText(raw: string | null | undefined): string {
+  if (!raw) return '';
+  if (raw.startsWith('network')) return 'Couldn\u2019t reach Wellhub; it will be tried again';
+  const m = raw.match(/^(\d{3}):\s*(.*)$/s);
+  if (!m) return raw;
+  const status = Number(m[1]);
+  let detail = m[2].trim();
+  try {
+    const j = JSON.parse(detail);
+    detail = j?.errors?.[0]?.message ?? j?.message ?? j?.Message ?? j?.error ?? '';
+  } catch { /* not JSON: keep the text */ }
+  detail = String(detail).slice(0, 120);
+  const what = status >= 500 ? 'Wellhub had a problem; it will be tried again'
+    : status === 401 || status === 403 ? 'Wellhub said no'
+    : status === 404 ? 'Wellhub couldn\u2019t find it'
+    : `Wellhub error ${status}`;
+  return detail ? `${what}: ${detail}` : what;
+}

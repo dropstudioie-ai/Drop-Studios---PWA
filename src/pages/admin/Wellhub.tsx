@@ -9,6 +9,7 @@ import { Section, Table, Td, WEEKDAYS } from './shared';
 import {
   setWellhubPayout, setWellhubRate, WELLHUB_REJECT, WELLHUB_STATUS, WELLHUB_UNMATCHED, wellhubReport, wellhubStaff,
   type WellhubEnv, type WellhubReport,
+  wellhubErrorText,
 } from '../../lib/wellhub';
 
 const eur = (c: number | null | undefined) => (c == null ? '—' : formatPrice(c, 'EUR', { forceDecimals: true }));
@@ -153,7 +154,7 @@ export function ReportView({ r, reload }: { r: WellhubReport; reload: () => void
             </Table>
           </Section>
 
-          <div className="grid gap-x-6 xl:grid-cols-2">
+          <div>
             <Section title="By style">
               <Table head={['Style', 'Classes', 'Booked', 'Came', 'Walk-ins', 'No-shows', 'Late cancels', 'Turned down']} empty={!r.by_style.length}>
                 {r.by_style.map((x) => (
@@ -225,7 +226,7 @@ export function ReportView({ r, reload }: { r: WellhubReport; reload: () => void
                     {b.cancelled_at && <span className="block text-xs text-muted">{fmt.dateTime(b.cancelled_at)}</span>}</Td>
                   <Td className="whitespace-nowrap">{b.walk_in ? '—' : fmt.dateTime(b.requested_at)}</Td>
                   <Td>{b.walk_in ? '—' : b.answered_at ? `${b.answer === 'RESERVED' ? 'Accepted' : 'Turned down'} ${fmt.time(b.answered_at)}`
-                    : <span className="text-danger">Not delivered{b.answer_error ? `: ${b.answer_error.slice(0, 80)}` : ''}</span>}</Td>
+                    : <span className="text-danger">Not delivered{b.answer_error ? ` (${wellhubErrorText(b.answer_error)})` : ''}</span>}</Td>
                   <Td className="whitespace-nowrap">{b.checked_in_at ? `${fmt.time(b.checked_in_at)}${b.checked_in_by_staff ? ' (staff)' : ''}` : '—'}</Td>
                   <Td className="text-xs text-muted">{b.walk_in ? '—' : b.booking_number}</Td>
                 </tr>
@@ -242,7 +243,7 @@ export function ReportView({ r, reload }: { r: WellhubReport; reload: () => void
                   <Td>{c.title ?? <span className="text-muted">{WELLHUB_UNMATCHED[c.unmatched_reason ?? 'unknown']}</span>}</Td>
                   <Td>{c.manual ? 'By staff' : 'Wellhub app'}</Td>
                   <Td>{c.validated_at ? <span className="font-semibold text-success">Confirmed</span>
-                    : c.booking_id ? <span className="text-danger">Not confirmed{c.validate_error ? `: ${c.validate_error.slice(0, 80)}` : ''}</span> : 'Not counted'}</Td>
+                    : c.booking_id ? <span className="text-danger">Not confirmed{c.validate_error ? ` (${wellhubErrorText(c.validate_error)})` : ''}</span> : 'Not counted'}</Td>
                   {money && <Td className="tabular-nums">{c.validated_at ? eur(c.rate_cents ?? null) : '—'}</Td>}
                 </tr>
               ))}
@@ -278,7 +279,7 @@ function Attention({ r, reload }: { r: WellhubReport; reload: () => void }) {
             <p className="text-xs text-muted">Wellhub turns a booking down by itself after 15 minutes without an answer.</p>
             <ul className="divide-y divide-danger/20">{a.answers_failed.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <span>{x.full_name ?? 'Wellhub member'} · {fmt.dateTime(x.requested_at)} · {WELLHUB_STATUS[x.status] ?? x.status}<span className="block text-xs text-muted">{x.error}</span></span>
+                <span>{x.full_name ?? 'Wellhub member'} · {fmt.dateTime(x.requested_at)} · {WELLHUB_STATUS[x.status] ?? x.status}<span className="block text-xs text-muted">{wellhubErrorText(x.error)}</span></span>
                 {x.status === 'reserved' && <button className="btn-outline btn-sm" onClick={() => void retry(() => wellhubStaff.retryAnswer(x.id), 'Answer sent to Wellhub')}>Send again</button>}
               </li>))}</ul>
           </>}
@@ -287,7 +288,7 @@ function Attention({ r, reload }: { r: WellhubReport; reload: () => void }) {
             <ul className="divide-y divide-danger/20">{a.visits_not_confirmed.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span>{x.full_name ?? 'Wellhub member'} · {x.title ?? ''} · {fmt.dateTime(x.checked_in_at)}{x.manual ? ' · checked in by staff' : ''}
-                  <span className="block text-xs text-muted">{x.manual ? 'Wellhub confirms a visit only after the guest checks in on the Wellhub app. ' : ''}{x.error}</span></span>
+                  <span className="block text-xs text-muted">{x.manual ? 'Wellhub confirms a visit only after the guest checks in on the Wellhub app. ' : ''}{wellhubErrorText(x.error)}</span></span>
                 <button className="btn-outline btn-sm" onClick={() => void retry(() => wellhubStaff.retryCheckIn(x.id), 'Confirmed by Wellhub')}>Ask Wellhub again</button>
               </li>))}</ul>
           </>}
