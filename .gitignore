@@ -8,3 +8,8 @@ supabase/.temp
 supabase/.branches
 *.log
 coverage
+
+# Members' photos and videos for the 2026 retrospective: personal data, never in git
+design/retrospective-2026/
+design/payroll/
+design/finance/
