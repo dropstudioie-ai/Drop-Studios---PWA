@@ -8,7 +8,7 @@ export const SAFEGUARDING_UPDATED = '2026-12-08';
 export const SAFEGUARDING_REVIEW_BY = '2028-12-31';
 
 const DLP = { name: 'Jorge dos Santos', phone: STUDIO.phone, phoneHref: STUDIO.phoneHref };
-const DEPUTY = { name: 'Ana Souto' };
+const DEPUTY = { name: 'Ana Souto', phone: '083 207 6911', phoneHref: 'tel:+353832076911' };
 
 const RISKS: { risk: string; how: ReactNode }[] = [
   { risk: 'Teens attend classes alongside adults they do not know',
@@ -131,7 +131,7 @@ export function Safeguarding() {
           <div className="overflow-hidden rounded-xl border border-line text-sm">
             {[
               ['Designated Liaison Person', DLP.name, <a key="p" className="font-semibold text-brand-700" href={DLP.phoneHref}>{DLP.phone}</a>],
-              ['Deputy DLP', DEPUTY.name, <a key="p" className="font-semibold text-brand-700" href={DLP.phoneHref}>via {DLP.phone}</a>],
+              ['Deputy DLP', DEPUTY.name, <a key="p" className="font-semibold text-brand-700" href={DEPUTY.phoneHref}>{DEPUTY.phone}</a>],
               ['Relevant person', DLP.name, <a key="p" className="font-semibold text-brand-700" href={DLP.phoneHref}>{DLP.phone}</a>],
               ['Tusla', 'Report a concern', <a key="p" className="font-semibold text-brand-700" href="https://www.tusla.ie" target="_blank" rel="noreferrer">tusla.ie</a>],
               ['Gardaí, emergency', '', <a key="p" className="font-semibold text-brand-700" href="tel:112">112 or 999</a>],
