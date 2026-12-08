@@ -128,10 +128,10 @@ function TeenSheet({ teen, onClose, onSaved }: { teen: Teen | null; onClose: () 
         {!teen && (
           <label className="flex items-start gap-3 rounded-xl bg-canvas p-3 text-sm">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>I’m their parent or legal guardian. I agree to Drop’s <Link to="/terms" className="font-semibold underline" target="_blank">terms</Link> for under-18s, the details above are correct, and I’ll keep them up to date.</span>
+            <span>I’m their parent or legal guardian. I agree to Drop’s <Link to="/terms" className="font-semibold underline" target="_blank">terms</Link> for under-18s, I’ve read Drop’s <Link to="/safeguarding" className="font-semibold underline" target="_blank">Child Safeguarding Statement</Link>, the details above are correct, and I’ll keep them up to date.</span>
           </label>
         )}
-        <Notice tone="info">Teens don’t get their own login: you book and cancel for them here. Drop never photographs or films under-18s, and never sends them emails or offers.</Notice>
+        <Notice tone="info">Teens don’t get their own login: you book and cancel for them here. Drop never photographs or films under-18s, and never sends them emails or offers. Read how we keep teens safe in our <Link to="/safeguarding" className="font-semibold underline" target="_blank">Child Safeguarding Statement</Link>.</Notice>
         {error && <ErrorNotice error={error} />}
         <div className="flex gap-2">
           <button type="button" className="btn-ghost flex-1" onClick={onClose}>Cancel</button>

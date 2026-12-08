@@ -86,6 +86,7 @@ export function Layout() {
             {!installed && <Link to="/app" className="font-semibold text-brand-700 hover:text-ink">Get the app</Link>}
             <Link to="/terms" className="hover:text-ink">Terms</Link>
             <Link to="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link to="/safeguarding" className="hover:text-ink">Safeguarding</Link>
           </div>
         </div>
       </footer>
