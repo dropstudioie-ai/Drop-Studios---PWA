@@ -37,3 +37,10 @@ describe('finance series', () => {
     expect(new Set([2022, 2023, 2024, 2025, 2026].map(yearColour)).size).toBe(5);
   });
 });
+
+describe('current year', () => {
+  it('stays “so far” even with a Glofox total, and adds the app on top', () => {
+    const s = buildSeries([row('year', '2026-01-01', 6628600)], [app('2026-12-01', 'membership', 92900)], 2026);
+    expect(s.yearly[0]).toMatchObject({ year: 2026, glofox: 6628600, app: 92900, net: 6721500, partial: true });
+  });
+});

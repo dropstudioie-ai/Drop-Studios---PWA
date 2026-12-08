@@ -33,7 +33,7 @@ const eur = (c: number | null | undefined) => (c == null ? '—' : formatPrice(M
 const compact = (c: number) => (c >= 100000 ? `€${(c / 100000).toFixed(1)}k` : formatPrice(Math.round(c / 100) * 100));
 
 /** Net sales per year and month: Glofox history plus the Drop app's own sales (net of refunds). */
-export function buildSeries(history: HistoryRow[], app: AppMonth[]) {
+export function buildSeries(history: HistoryRow[], app: AppMonth[], thisYear = new Date().getFullYear()) {
   const monthly = new Map<string, number>(); // 'YYYY-MM' -> cents
   const add = (k: string, c: number) => monthly.set(k, (monthly.get(k) ?? 0) + c);
   for (const r of history) if (r.period_kind === 'month' && r.net_cents != null) add(r.period_start.slice(0, 7), r.net_cents);
@@ -57,7 +57,8 @@ export function buildSeries(history: HistoryRow[], app: AppMonth[]) {
     // The yearly Glofox figure is exact; when it's missing, fall back to the months we have.
     const glofox = row?.net_cents ?? (monthsSum - app || null);
     const net = glofox == null && !app ? null : (glofox ?? 0) + app;
-    return { year: y, row, glofox, app, net, partial: row?.net_cents == null };
+    // The current year is never complete, even with a Glofox total.
+    return { year: y, row, glofox, app, net, partial: row?.net_cents == null || y >= thisYear };
   });
   return { monthly, appByMonth, years, yearly };
 }
@@ -249,7 +250,7 @@ export default function AdminFinance() {
             );
           })}
         </Table>
-        <p className="mt-2 text-xs text-muted">Net sales = what was paid in, after refunds and failed payments. A year marked “so far” has no Glofox total yet.</p>
+        <p className="mt-2 text-xs text-muted">Net sales = what was paid in, after refunds and failed payments. A year marked “so far” is still running or has no Glofox total yet. From November, sales are Glofox plus the Drop app.</p>
       </Section>
 
       <Section title="Month by month">
