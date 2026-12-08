@@ -17,12 +17,18 @@ Deno.serve(async (req) => {
   let dryRun = false;
   try { dryRun = (await req.json())?.dry_run === true; } catch { /* no body */ }
 
+  const db = adminClient();
+  // Each real run is recorded; wellhub_alerts tells the owner if the sync stops or keeps failing.
+  const record = (ok: boolean, error?: string) =>
+    dryRun ? Promise.resolve() : db.rpc('wellhub_sync_ran', { p_env: cfg.environment, p_ok: ok, p_error: error ?? null }).then(() => {});
   try {
-    const result = await runSync(adminClient(), wellhubApi(cfg), cfg, { dryRun });
+    const result = await runSync(db, wellhubApi(cfg), cfg, { dryRun });
     if (result.errors.length) console.error('wellhub-sync errors', result.errors);
+    await record(result.errors.length === 0, result.errors[0]);
     return Response.json({ environment: cfg.environment, ...result });
   } catch (e) {
     console.error('wellhub-sync failed', (e as Error).message);
+    await record(false, (e as Error).message);
     return Response.json({ error: (e as Error).message }, { status: 500 });
   }
 });

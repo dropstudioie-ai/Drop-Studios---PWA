@@ -324,4 +324,51 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
     expect((await db.query(`select full_name, email from wellhub_bookings where booking_number = 'OLD_BK'`)).rows[0]).toEqual({ full_name: null, email: null });
     expect((await db.query(`select event_id from wellhub_events where event_id in ('old-ev', 'new-ev')`)).rows).toEqual([{ event_id: 'new-ev' }]);
   });
+
+  // ---- Alerts to the owner ------------------------------------------------------------------------
+  it('alerts the owner about unanswered bookings, a stopped sync and unconfirmed visits (live only, once)', async () => {
+    const alerts = async () => (await db.query(`select payload->>'problem' p, dedupe_key k from notification_outbox
+      where kind = 'wellhub_alert' and user_id = $1 order by id`, [admin])).rows as { p: string; k: string }[];
+    const run = async () => (await as<{ n: number }>(db, service, `select wellhub_alerts() n`))[0].n;
+    expect(await run()).toBe(0);
+
+    // Test (sandbox) problems never alert.
+    await db.query(`insert into wellhub_bookings (environment, booking_number, wellhub_slot_id, wellhub_user_id, full_name, status, answer, requested_at)
+      values ('sandbox', 'SB_UNANSWERED', 1, '1', 'Sandbox Sam', 'reserved', 'RESERVED', now() - interval '10 minutes')`);
+    await run();
+    expect(await alerts()).toEqual([]);
+
+    await db.query(`insert into wellhub_bookings (environment, booking_number, wellhub_slot_id, wellhub_user_id, full_name, status, answer, requested_at, answer_error)
+      values ('production', 'LIVE_UNANSWERED', 1, '1', 'Live Lee', 'reserved', 'RESERVED', now() - interval '10 minutes', '503: down'),
+             ('production', 'LIVE_RECENT', 1, '2', 'Just Now', 'reserved', 'RESERVED', now() - interval '1 minute', null)`);
+    await as(db, service, `select wellhub_sync_ran('production', false, '403: no')`);
+    await db.query(`update wellhub_status set last_run_at = now() - interval '2 hours' where environment = 'production'`);
+    await db.query(`insert into wellhub_checkins (environment, event_id, wellhub_user_id, full_name, checked_in_at, booking_id, created_at, manual)
+      select 'production', 'manual-live', '3', 'Staff Only', now() - interval '3 hours', id, now() - interval '3 hours', true
+      from wellhub_bookings where booking_number = 'LIVE_UNANSWERED'`);
+    await run();
+    await run(); // again: nothing new
+    const got = await alerts();
+    expect(got.map((a) => a.p).sort()).toEqual(['answer_failed', 'daily', 'sync_stopped']);
+    expect(got.find((a) => a.p === 'answer_failed')!.k).toMatch(/^wellhub_answer:/);
+
+    // A sync that works clears the problem.
+    await as(db, service, `select wellhub_sync_ran('production', true)`);
+    const st = (await db.query(`select last_ok_at is not null ok, last_error from wellhub_status where environment = 'production'`)).rows[0];
+    expect(st).toEqual({ ok: true, last_error: null });
+  });
+
+  it('Thamires only talks about Wellhub once classes are listed on live Wellhub', async () => {
+    const said = async () => (await as<{ w: string }>(db, service, `select assistant_knowledge()->>'wellhub' w`))[0].w;
+    expect(await said()).toContain('does not take Wellhub');
+    const { sessionId } = await listedSession(); // a sandbox listing doesn't count
+    expect(await said()).toContain('does not take Wellhub');
+    await db.query(`insert into wellhub_slots (environment, session_id, wellhub_class_id, wellhub_slot_id, synced_fingerprint, synced_booked, synced_capacity)
+      values ('production', $1, 77, 555001, '{}', 0, 20)`, [sessionId]);
+    const w = await said();
+    expect(w).toContain('book Drop classes in the Wellhub app');
+    expect(w).toContain('up to 21 days ahead');
+    expect(w).toContain('https://www.dropstudios.ie/wellhub');
+    await db.query(`delete from wellhub_slots where wellhub_slot_id = 555001`);
+  });
 });

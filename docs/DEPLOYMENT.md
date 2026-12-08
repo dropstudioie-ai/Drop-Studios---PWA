@@ -262,14 +262,25 @@ Reports:
 - **Overview** shows a Wellhub summary for the chosen dates, **Finance** a
   Wellhub month-by-month table, **Bookings** a "Wellhub bookings" filter.
 
+Alerts (`wellhub_alerts`, every 15 minutes, live only): admins with finance access get an
+email and app notification when a Wellhub booking couldn't be answered (one per booking), when
+the timetable hasn't reached Wellhub for over an hour (at most once a day; each `wellhub-sync`
+run is recorded in `wellhub_status`), and a daily summary of visits Wellhub hasn't confirmed
+and check-ins that weren't counted. They need `send-notifications` deployed with the
+`wellhub_alert` template.
+
+Thamires: `assistant_knowledge()` includes a `wellhub` answer (how to book and check in) once
+Drop's classes are listed on live Wellhub; until then she says Drop doesn't take Wellhub yet.
+
 Data kept (Privacy Policy section 10; `wellhub_cleanup`, daily at 03:41):
 Wellhub's raw messages 90 days (stored without location or phone number);
 names and emails 12 months after the class; Wellhub IDs and the booking and
 visit records 6 years.
 
 Setup (sandbox first):
-1. Apply migrations `20270112000001_wellhub.sql` and
-   `20270112000002_wellhub_admin.sql`.
+1. Apply migrations `20270112000001_wellhub.sql`, `20270112000002_wellhub_admin.sql`,
+   `20270112000003_wellhub_alerts.sql` and `20270112000004_wellhub_assistant.sql`
+   (all applied to the live database on 8 Dec 2026).
 2. Save the secrets (the API token and webhook secret come from Wellhub; never
    commit them or put them in Vercel):
    ```bash

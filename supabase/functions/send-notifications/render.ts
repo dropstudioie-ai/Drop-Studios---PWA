@@ -55,6 +55,22 @@ const eventBlock = (p: Record<string, unknown>) => {
 };
 const classLink = (p: Record<string, unknown>) => `/timetable?class=${p.session_id}`;
 
+
+/** Plain English for an error saved from a call to Wellhub ("403: {...}" or "network: ..."). */
+const wellhubError = (raw: unknown): string => {
+  if (!raw) return '';
+  const t = String(raw);
+  if (t.startsWith('network')) return 'Drop couldn’t reach Wellhub';
+  const m = t.match(/^(\d{3}):\s*([\s\S]*)$/);
+  if (!m) return t.slice(0, 160);
+  let detail = m[2].trim();
+  try { const j = JSON.parse(detail); detail = j?.errors?.[0]?.message ?? j?.message ?? j?.Message ?? j?.error ?? ''; } catch { /* plain text */ }
+  const status = Number(m[1]);
+  const what = status >= 500 ? 'Wellhub had a problem' : status === 401 || status === 403 ? 'Wellhub refused it' : `Wellhub error ${status}`;
+  return detail ? `${what} (${String(detail).slice(0, 120)})` : what;
+};
+const WELLHUB_UNCOUNTED: Record<string, string> = { no_class: 'no class on at that time', class_full: 'the class was full' };
+
 export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Message | null {
   const hi = n.full_name ? `Hi ${n.full_name.split(' ')[0]},` : 'Hi,';
   const p = n.payload;
@@ -427,6 +443,42 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         text: `${hi}\n\nYour ${p.title} class on ${slot(p.starts_at, null)} has been cancelled${p.reason ? ` (${p.reason})` : ''}.\n\nYou paid ${eur(p.amount_cents)}. What would you prefer?\n\n• A class credit: book a class up to ${eur(p.amount_cents)} in the next ${p.credit_days} days, nothing to pay\n• A refund of ${eur(p.amount_cents)} to your card\n\nChoose in the app:\n${site()}/account#choices\n\nDrop Studios`,
         url: '/account#choices',
       };
+    case 'wellhub_alert': {
+      const link = `${site()}/admin/wellhub`;
+      if (p.problem === 'answer_failed') {
+        return {
+          subject: `⚠️ Wellhub booking not answered: ${p.name ?? 'a Wellhub member'}`,
+          text: `${hi}\n\n${p.name ?? 'A Wellhub member'} asked on Wellhub to book ${p.title ?? 'a class'}${p.starts_at ? ` on ${when(p.starts_at)}` : ''}, but Drop couldn’t send Wellhub the answer${p.error ? `: ${wellhubError(p.error)}` : ''}.\n\n${p.expired ? 'Wellhub has now turned the booking down by itself (it waits 15 minutes for an answer), and the spot has been given back. Their email is in Admin → Wellhub if you want to contact them.' : 'Wellhub turns a booking down by itself if it gets no answer within 15 minutes. You can resend the answer in Admin → Wellhub.'}\n\n${link}\n\nDrop Studios`,
+          url: '/admin/wellhub',
+        };
+      }
+      if (p.problem === 'sync_stopped') {
+        return {
+          subject: '⚠️ Your timetable isn’t reaching Wellhub',
+          text: `${hi}\n\nDrop hasn’t been able to update your classes on Wellhub since ${p.last_ok_at ? when(p.last_ok_at) : 'it was set up'}${p.error ? `: ${wellhubError(p.error)}` : ''}.\n\nUntil this is fixed, new classes, changes, cancellations and spot counts don’t reach Wellhub. The usual causes are an expired Wellhub key or a problem on Wellhub’s side.\n\n${link}\n\nDrop Studios`,
+          url: '/admin/wellhub',
+        };
+      }
+      const unconfirmed = (p.unconfirmed as Record<string, unknown>[] | undefined) ?? [];
+      const uncounted = (p.uncounted as Record<string, unknown>[] | undefined) ?? [];
+      const lines: string[] = [];
+      if (unconfirmed.length) {
+        lines.push(`Visits Wellhub hasn’t confirmed, so they won’t be paid yet (${unconfirmed.length}):`);
+        for (const v of unconfirmed.slice(0, 10)) lines.push(`• ${v.name ?? 'Wellhub member'}, ${v.title ?? 'class'}, ${dayTime(v.at)}${v.manual ? ' (checked in by staff only: they need to check in on the Wellhub app)' : v.error ? ` (${wellhubError(v.error)})` : ''}`);
+        if (unconfirmed.length > 10) lines.push(`• and ${unconfirmed.length - 10} more`);
+      }
+      if (uncounted.length) {
+        if (lines.length) lines.push('');
+        lines.push(`Wellhub check-ins that weren’t counted (${uncounted.length}):`);
+        for (const v of uncounted.slice(0, 10)) lines.push(`• ${v.name ?? 'Wellhub member'}, ${dayTime(v.at)}: ${WELLHUB_UNCOUNTED[String(v.reason)] ?? 'not matched to a class'}`);
+        if (uncounted.length > 10) lines.push(`• and ${uncounted.length - 10} more`);
+      }
+      return {
+        subject: `Wellhub: ${unconfirmed.length ? `${unconfirmed.length} visit${unconfirmed.length === 1 ? '' : 's'} not confirmed` : `${uncounted.length} check-in${uncounted.length === 1 ? '' : 's'} not counted`}`,
+        text: `${hi}\n\n${lines.join('\n')}\n\nYou can ask Wellhub again, or see the details, in Admin → Wellhub:\n${link}\n\nDrop Studios`,
+        url: '/admin/wellhub',
+      };
+    }
     case 'cancel_requested':
       return {
         subject: `🚪 ${p.member} asked to cancel their membership`,
