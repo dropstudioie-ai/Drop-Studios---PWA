@@ -277,6 +277,12 @@ Wellhub's raw messages 90 days (stored without location or phone number);
 names and emails 12 months after the class; Wellhub IDs and the booking and
 visit records 6 years.
 
+Status on the live project (8 Dec 2026): migrations applied (step 1), the three Wellhub
+functions and the `wellhub_alert` email template (`send-notifications`) deployed (step 3), and
+`drop-wellhub-sync` scheduled every 10 minutes (step 5). Without the Wellhub secrets the sync
+answers "not configured" and the webhook refuses every message. Still to do: the secrets
+(step 2), the dry run (step 4), registering the webhook with Wellhub, and `WELLHUB_ON_SITE`.
+
 Setup (sandbox first):
 1. Apply migrations `20270112000001_wellhub.sql`, `20270112000002_wellhub_admin.sql`,
    `20270112000003_wellhub_alerts.sql` and `20270112000004_wellhub_assistant.sql`
