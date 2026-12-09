@@ -1724,9 +1724,10 @@ run('database: plans, booking, allowances, pauses, security', () => {
     it('instructors can’t change an approved workshop price or spam events', async () => {
       const t = await teacher('Hardened');
       const st = await styleId('heels');
+      // 06:00–08:00, a time no rental test uses (10 weeks ahead is the same weekday as today, so 10:00 clashed on Wednesdays).
       const base = `date_trunc('day', now()) + interval '70 days'`;
       const [w] = await as<{ r: { event_id: string } }>(db, user(t.uid),
-        `select request_workshop('Price Test', $1, ${base} + interval '10 hours', ${base} + interval '12 hours', 20, 3000) r`, [st]);
+        `select request_workshop('Price Test', $1, ${base} + interval '6 hours', ${base} + interval '8 hours', 20, 3000) r`, [st]);
       await as(db, user(admin), `select admin_decide_workshop($1, true)`, [w.r.event_id]);
       await expectError(as(db, user(t.uid), `select update_event($1, 'Price Test', null, null, null, null, 20, 100, null)`, [w.r.event_id]), 'price_change_needs_admin');
       await as(db, user(admin), `select update_event($1, 'Price Test', null, null, null, null, 20, 2500, null)`, [w.r.event_id]);
