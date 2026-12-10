@@ -177,3 +177,13 @@ Deno.test('tiktok: login link, token exchange and sending a video to drafts', as
   assertEquals(init.source_info, { source: 'FILE_UPLOAD', video_size: 1000, chunk_size: 1000, total_chunk_count: 1 });
   assertEquals((calls[2].init?.headers as Record<string, string>)['Content-Range'], 'bytes 0-999/1000');
 });
+
+Deno.test('thank-yous get the time and recent thank-yous so each one reads differently', async () => {
+  await draftReply({ client: fakeClient({ ...HANDOFF, reply: 'Rachel! Hip Hop tonight looked 🔥', needs_human: false, topic: 'thanks' }) },
+    { history: [{ from: 'member', text: '@rachel mentioned Drop in their Instagram Story.' }], knowledge: {}, disclose: false, task: 'thanks',
+      now: 'Wednesday 9 December, 21:10', recentThanks: ['Thank you so much for the shoutout! 💃'] });
+  const sys = JSON.stringify(lastReq.system);
+  assertStringIncludes(sys, 'It is now Wednesday 9 December, 21:10 in Dublin');
+  assertStringIncludes(sys, 'write something clearly different');
+  assertStringIncludes(PERSONA, 'Vary the wording every time');
+});

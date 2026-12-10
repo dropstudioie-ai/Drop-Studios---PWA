@@ -40,8 +40,29 @@ async function draft(history: Turn[], disclose: boolean, task: 'dm' | 'thanks' |
   const client = anthropic();
   if (!client) return null;
   const { data: knowledge } = await db.rpc('assistant_knowledge');
+  let recentThanks: string[] | undefined, now: string | undefined;
+  if (task === 'thanks') {
+    // So each thank-you reads differently from the ones just sent to other people.
+    const { data } = await db.from('assistant_mentions').select('reply_text').eq('reply_status', 'sent').not('reply_text', 'is', null).order('received_at', { ascending: false }).limit(8);
+    recentThanks = ((data ?? []) as { reply_text: string }[]).map((r) => r.reply_text);
+    now = new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  }
   return draftReply({ client }, { history, knowledge, disclose, task, person: { username: who.username, name: who.display_name }, language: who.language, languageOffered: who.language_offered,
-    memory: who.memory, followUp, daysSinceLastChat: who.last_inbound_at ? Math.floor((Date.now() - new Date(who.last_inbound_at).getTime()) / 864e5) : null });
+    memory: who.memory, followUp, daysSinceLastChat: who.last_inbound_at ? Math.floor((Date.now() - new Date(who.last_inbound_at).getTime()) / 864e5) : null, now, recentThanks });
+}
+
+/** People often post several Story frames (or posts) tagging Drop in a row: thank them once a day, not for every frame. */
+const THANKS_COOLDOWN_HOURS = 24;
+async function thankedRecently(db: Db, rowId: string, receivedAt: string, by: { ig_user_id?: string; username?: string }): Promise<boolean> {
+  const key = by.ig_user_id ? ['ig_user_id', by.ig_user_id] : by.username ? ['username', by.username] : null;
+  if (!key) return false;
+  const since = new Date(new Date(receivedAt).getTime() - THANKS_COOLDOWN_HOURS * 3600e3).toISOString();
+  const { data } = await db.from('assistant_mentions').select('id').eq(key[0], key[1]).neq('id', rowId)
+    .gte('received_at', since).lte('received_at', receivedAt).in('reply_status', ['draft', 'sent']).limit(1);
+  return !!data?.length;
+}
+async function skipRepeat(db: Db, rowId: string) {
+  await db.from('assistant_mentions').update({ reply_status: 'skipped', error: `Already thanked in the last ${THANKS_COOLDOWN_HOURS} hours` }).eq('id', rowId);
 }
 
 /** Remember the language the conversation settled on, and that she offered to switch. */
@@ -180,6 +201,7 @@ async function handleEvent(db: Db, ev: IgEvent) {
     const media = cfg ? await ig.mentionedMedia(cfg, ev.mediaId) : {};
     const { data: row, error } = await db.from('assistant_mentions').insert({ ig_media_id: ev.mediaId, kind: 'post', username: media.username ?? null, permalink: media.permalink ?? null, caption: media.caption ?? null, media_url: media.media_url ?? null }).select().single();
     if (error || !row || !s?.enabled) return; // duplicate delivery or Thamires off
+    if (await thankedRecently(db, row.id, row.received_at, { username: media.username })) return await skipRepeat(db, row.id);
     const d = await draft([{ from: 'member', text: `@${media.username ?? 'someone'} tagged Drop in a post: ${media.caption ?? '(no caption)'}` }], false, 'thanks', db);
     if (!d) return;
     await db.from('assistant_mentions').update({ reply_text: d.reply }).eq('id', row.id);
@@ -236,9 +258,12 @@ async function handleEvent(db: Db, ev: IgEvent) {
 
   if (ev.type === 'story_mention') {
     const { data: row } = await db.from('assistant_mentions').insert({ ig_media_id: ev.mid, kind: 'story', ig_user_id: ev.from, username: t.username, media_url: ev.url }).select().single();
+    if (!row) return;
+    if (await thankedRecently(db, row.id, row.received_at, { ig_user_id: ev.from })) return await skipRepeat(db, row.id);
     const d = await draft([{ from: 'member', text: `@${t.username ?? 'someone'} mentioned Drop in their Instagram Story.` }], !t.disclosed, 'thanks', db, t);
-    if (!d || !row) return;
+    if (!d) return;
     await db.from('assistant_mentions').update({ reply_text: d.reply }).eq('id', row.id);
+    await rememberLanguage(db, t.id, d, []); // so she offers another language once, not in every thank-you
     if (s.auto_tag_thanks && !d.needs_human && cfg) {
       try { await ig.sendDm(cfg, ev.from, d.reply); await db.from('assistant_mentions').update({ reply_status: 'sent' }).eq('id', row.id); await db.from('assistant_threads').update({ disclosed: true }).eq('id', t.id); return; }
       catch (e) { await db.from('assistant_mentions').update({ reply_status: 'failed', error: (e as Error).message }).eq('id', row.id); }
