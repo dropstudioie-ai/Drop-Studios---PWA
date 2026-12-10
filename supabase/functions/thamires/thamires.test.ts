@@ -187,3 +187,14 @@ Deno.test('thank-yous get the time and recent thank-yous so each one reads diffe
   assertStringIncludes(sys, 'write something clearly different');
   assertStringIncludes(PERSONA, 'Vary the wording every time');
 });
+
+Deno.test('thank-yous: a photo is attached for Thamires to compliment; a video is flagged as unseen', async () => {
+  const base = { history: [{ from: 'member' as const, text: '@ana mentioned Drop in their Instagram Story.' }], knowledge: {}, disclose: false, task: 'thanks' as const };
+  const ok = { ...HANDOFF, reply: 'That spin! 🔥', needs_human: false, topic: 'thanks' };
+  await draftReply({ client: fakeClient(ok) }, { ...base, media: { kind: 'image', media_type: 'image/jpeg', data: 'AAAA' } });
+  const msgs = lastReq.messages as { content: unknown }[];
+  assertStringIncludes(JSON.stringify(msgs[msgs.length - 1].content), '"type":"image"');
+  await draftReply({ client: fakeClient(ok) }, { ...base, media: { kind: 'video' } });
+  assertStringIncludes(JSON.stringify(lastReq.system), 'They shared a video, which you cannot watch');
+  assertStringIncludes(PERSONA, 'never comment on anyone');
+});

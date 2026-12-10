@@ -6,7 +6,7 @@ import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { adminClient, corsHeaders, json, userClient } from '../_shared/http.ts';
-import { blockedBySibling, canAutoSend, canAutoSendHolding, draftReply, summariseDay, type Draft, type Turn } from './brain.ts';
+import { blockedBySibling, canAutoSend, canAutoSendHolding, draftReply, summariseDay, type Draft, type ThanksMedia, type Turn } from './brain.ts';
 import { ig, igConfig, parseWebhook, verifySignature, type IgEvent } from './instagram.ts';
 import { authorizeUrl, exchangeCode, publishStatus, refreshTokens, sendToDrafts, ttConfig, userInfo } from './tiktok.ts';
 import { artworkFor, DROP_LOGO, photoSource, renderClassStory, renderWeekStory, type Assets, type StoryPhoto, type WeekDay } from './story_render.ts';
@@ -36,19 +36,38 @@ function dublinNow() {
 }
 
 interface Person { username?: string | null; display_name?: string | null; language?: string | null; language_offered?: boolean; memory?: string | null; last_inbound_at?: string | null }
-async function draft(history: Turn[], disclose: boolean, task: 'dm' | 'thanks' | 'comment', db: Db, who: Person = {}, followUp = false): Promise<Draft | null> {
+/** Download what they posted, so Thamires can compliment the photo. Videos can't be sent to the model, so only their kind is passed on. */
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+async function postedMedia(url: string | null | undefined): Promise<ThanksMedia | undefined> {
+  if (!url) return undefined;
+  if (/\.mp4(\?|$)/i.test(url)) return { kind: 'video' };
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return undefined;
+    const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    if (type.startsWith('video/')) { await res.body?.cancel(); return { kind: 'video' }; }
+    const mt = IMAGE_TYPES.find((t) => t === type);
+    if (!mt) { await res.body?.cancel(); return undefined; }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length > 4_500_000) return undefined; // above the model's image size limit
+    return { kind: 'image', media_type: mt, data: encodeBase64(bytes) };
+  } catch { return undefined; }
+}
+
+async function draft(history: Turn[], disclose: boolean, task: 'dm' | 'thanks' | 'comment', db: Db, who: Person = {}, followUp = false, mediaUrl?: string | null): Promise<Draft | null> {
   const client = anthropic();
   if (!client) return null;
   const { data: knowledge } = await db.rpc('assistant_knowledge');
-  let recentThanks: string[] | undefined, now: string | undefined;
+  let recentThanks: string[] | undefined, now: string | undefined, media: ThanksMedia | undefined;
   if (task === 'thanks') {
+    media = await postedMedia(mediaUrl);
     // So each thank-you reads differently from the ones just sent to other people.
     const { data } = await db.from('assistant_mentions').select('reply_text').eq('reply_status', 'sent').not('reply_text', 'is', null).order('received_at', { ascending: false }).limit(8);
     recentThanks = ((data ?? []) as { reply_text: string }[]).map((r) => r.reply_text);
     now = new Intl.DateTimeFormat('en-IE', { timeZone: 'Europe/Dublin', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   }
   return draftReply({ client }, { history, knowledge, disclose, task, person: { username: who.username, name: who.display_name }, language: who.language, languageOffered: who.language_offered,
-    memory: who.memory, followUp, daysSinceLastChat: who.last_inbound_at ? Math.floor((Date.now() - new Date(who.last_inbound_at).getTime()) / 864e5) : null, now, recentThanks });
+    memory: who.memory, followUp, daysSinceLastChat: who.last_inbound_at ? Math.floor((Date.now() - new Date(who.last_inbound_at).getTime()) / 864e5) : null, now, recentThanks, media });
 }
 
 /** People often post several Story frames (or posts) tagging Drop in a row: thank them once a day, not for every frame. */
@@ -202,7 +221,7 @@ async function handleEvent(db: Db, ev: IgEvent) {
     const { data: row, error } = await db.from('assistant_mentions').insert({ ig_media_id: ev.mediaId, kind: 'post', username: media.username ?? null, permalink: media.permalink ?? null, caption: media.caption ?? null, media_url: media.media_url ?? null }).select().single();
     if (error || !row || !s?.enabled) return; // duplicate delivery or Thamires off
     if (await thankedRecently(db, row.id, row.received_at, { username: media.username })) return await skipRepeat(db, row.id);
-    const d = await draft([{ from: 'member', text: `@${media.username ?? 'someone'} tagged Drop in a post: ${media.caption ?? '(no caption)'}` }], false, 'thanks', db);
+    const d = await draft([{ from: 'member', text: `@${media.username ?? 'someone'} tagged Drop in a post: ${media.caption ?? '(no caption)'}` }], false, 'thanks', db, {}, false, media.media_url);
     if (!d) return;
     await db.from('assistant_mentions').update({ reply_text: d.reply }).eq('id', row.id);
     if (s.auto_tag_thanks && !d.needs_human && cfg) {
@@ -260,7 +279,7 @@ async function handleEvent(db: Db, ev: IgEvent) {
     const { data: row } = await db.from('assistant_mentions').insert({ ig_media_id: ev.mid, kind: 'story', ig_user_id: ev.from, username: t.username, media_url: ev.url }).select().single();
     if (!row) return;
     if (await thankedRecently(db, row.id, row.received_at, { ig_user_id: ev.from })) return await skipRepeat(db, row.id);
-    const d = await draft([{ from: 'member', text: `@${t.username ?? 'someone'} mentioned Drop in their Instagram Story.` }], !t.disclosed, 'thanks', db, t);
+    const d = await draft([{ from: 'member', text: `@${t.username ?? 'someone'} mentioned Drop in their Instagram Story.` }], !t.disclosed, 'thanks', db, t, false, ev.url);
     if (!d) return;
     await db.from('assistant_mentions').update({ reply_text: d.reply }).eq('id', row.id);
     await rememberLanguage(db, t.id, d, []); // so she offers another language once, not in every thank-you
