@@ -2621,7 +2621,8 @@ run('database: plans, booking, allowances, pauses, security', () => {
         await as(db, service, `select fulfill_payment($1, 'square', $3, $2, 2500, 'eur')`, [c.payment_id, `evt_${randomUUID()}`, ref]);
         return r.booking_ids[0];
       };
-      const moveTo = (id: string, days: number) => db.query(`update rental_bookings set starts_at = now() + ($2::numeric * interval '1 day'), ends_at = now() + ($2::numeric * interval '1 day') + interval '1 hour' where id = $1`, [id, days]);
+      // 03:00 on that day: no other test books then (moving by the clock time could clash with them).
+      const moveTo = (id: string, days: number) => db.query(`update rental_bookings set starts_at = date_trunc('day', now()) + ($2::numeric * interval '1 day') + interval '3 hours', ends_at = date_trunc('day', now()) + ($2::numeric * interval '1 day') + interval '4 hours' where id = $1`, [id, days]);
       const cancel = async (id: string) => (await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1, null, 'Our event was postponed') x`, [id]))[0].x.refund_cents;
 
       const early = await paid(8, 'pi_pol1');
