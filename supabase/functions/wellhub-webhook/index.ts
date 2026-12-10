@@ -9,9 +9,22 @@
 // free spot in that class (walk-in). Either way they're marked as here and the visit is validated with the
 // Access Control API (that is what Wellhub pays for). With no class running, or a full one, the check-in
 // is recorded but not validated.
+//
+// Wellhub allows 1 second for the reply (then retries 3 times), so the event is decided and saved in the
+// database first and the reply goes straight back; the calls to Wellhub (answer, validate, capacity) run
+// after it. Any that fail are retried by wellhub-sync (every 10 minutes, inside the 15- and 20-minute limits).
 import { adminClient } from '../_shared/http.ts';
 import { parseWellhubEvent, storablePayload, verifyWellhubSignature, wellhubApi, wellhubConfig } from '../_shared/wellhub.ts';
 import { runSync, sendAnswer, validateCheckin } from '../_shared/wellhubSync.ts';
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+/** Run after the reply where the Edge runtime allows it; elsewhere (tests) run before it. */
+async function afterReply(task: () => Promise<unknown>) {
+  const p = task().catch((e) => console.error('Wellhub follow-up failed', e instanceof Error ? e.message : e));
+  if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(p);
+  else await p;
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method not allowed', { status: 405 });
@@ -60,16 +73,16 @@ Deno.serve(async (req) => {
       console.error('wellhub_request_booking failed', error.message);
       return new Response('error', { status: 500 }); // Wellhub retries
     }
-    let answered = data.answered as boolean;
-    if (!answered) {
-      const { data: b } = await db.from('wellhub_bookings').select('id, booking_number, answer, reject_reason, answer_attempts').eq('id', data.booking_id).single();
-      answered = await sendAnswer(db, api, b!);
-    }
-    // Tell Wellhub the class has one spot fewer.
-    if (data.answer === 'RESERVED' && data.session_id) {
-      await runSync(db, api, cfg, { onlySessionId: data.session_id }).catch((e) => console.error('wellhub count update failed', e.message));
-    }
-    return done({ booking: event.bookingNumber, answer: data.answer, reason: data.reason ?? null, answered });
+    const reply = await done({ booking: event.bookingNumber, answer: data.answer, reason: data.reason ?? null });
+    await afterReply(async () => {
+      if (!data.answered) {
+        const { data: b } = await db.from('wellhub_bookings').select('id, booking_number, answer, reject_reason, answer_attempts, answered_at').eq('id', data.booking_id).single();
+        if (b && !b.answered_at) await sendAnswer(db, api, b);
+      }
+      // Tell Wellhub the class has one spot fewer.
+      if (data.answer === 'RESERVED' && data.session_id) await runSync(db, api, cfg, { onlySessionId: data.session_id });
+    });
+    return reply;
   }
 
   if (event.kind === 'booking_cancelled') {
@@ -78,10 +91,11 @@ Deno.serve(async (req) => {
       console.error('wellhub_cancel_booking failed', error.message);
       return new Response('error', { status: 500 });
     }
+    const reply = await done({ booking: event.bookingNumber, status: data.status ?? 'unknown_booking' });
     if (data.found && !data.repeat && data.session_id) {
-      await runSync(db, api, cfg, { onlySessionId: data.session_id }).catch((e) => console.error('wellhub count update failed', e.message));
+      await afterReply(() => runSync(db, api, cfg, { onlySessionId: data.session_id }));
     }
-    return done({ booking: event.bookingNumber, status: data.status ?? 'unknown_booking' });
+    return reply;
   }
 
   // Check-in
@@ -93,12 +107,12 @@ Deno.serve(async (req) => {
     console.error('wellhub_record_checkin failed', error.message);
     return new Response('error', { status: 500 });
   }
-  let validated = data.validated as boolean;
-  if (data.matched && !validated) validated = await validateCheckin(db, api, data.checkin_id, event.user.id);
-  if (!data.matched) console.warn(`Wellhub check-in not confirmed (${data.reason})`, event.user.id, event.at.toISOString());
-  // A walk-in took a spot: tell Wellhub the class has one fewer.
-  if (data.walk_in && !data.repeat && data.session_id) {
-    await runSync(db, api, cfg, { onlySessionId: data.session_id }).catch((e) => console.error('wellhub count update failed', e.message));
-  }
-  return done({ checkin: data.checkin_id, matched: data.matched, walk_in: data.walk_in, reason: data.reason ?? null, validated });
+  if (!data.matched) console.warn(`Wellhub check-in not confirmed (${data.reason})`, event.at.toISOString());
+  const reply = await done({ checkin: data.checkin_id, matched: data.matched, walk_in: data.walk_in, reason: data.reason ?? null });
+  await afterReply(async () => {
+    if (data.matched && !data.validated) await validateCheckin(db, api, data.checkin_id, event.user.id);
+    // A walk-in took a spot: tell Wellhub the class has one fewer.
+    if (data.walk_in && !data.repeat && data.session_id) await runSync(db, api, cfg, { onlySessionId: data.session_id });
+  });
+  return reply;
 });

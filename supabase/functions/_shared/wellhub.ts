@@ -103,7 +103,8 @@ export function parseWellhubEvent(body: unknown): WellhubEvent {
   const user: WellhubUser = { id: str(u.unique_token) ?? str(u.gympass_id) ?? '', name: fullName, email: str(u.email) };
   const at = eventTime(d.timestamp);
   const kind = eventKind(type);
-  const bookingNumber = str(slot.booking_number) ?? str(d.booking_number);
+  // booking-requested/-canceled: slot.booking_number; checkin-booking-occurred: booking.booking_number.
+  const bookingNumber = str(slot.booking_number) ?? str(obj(d.booking).booking_number) ?? str(d.booking_number);
   // Check-ins carry no event id: the user and the moment identify one.
   const eventId = str(d.event_id) ?? str(b.event_id) ?? `${type || 'event'}:${user.id}:${num(d.timestamp) ?? ''}:${bookingNumber ?? ''}`;
   const gymId = num(slot.gym_id) ?? num(gym.id);
@@ -115,7 +116,8 @@ export function parseWellhubEvent(body: unknown): WellhubEvent {
     return { kind: 'booking_cancelled', late: kind === 'late_cancel', eventId, gymId, bookingNumber, user, at };
   }
   if (kind === 'checkin' && user.id) {
-    return { kind: 'checkin', eventId, gymId, productId: num(obj(gym.product).id), bookingNumber, user, at };
+    const productId = num(gym.product) ?? num(obj(gym.product).id) ?? num(obj(gym.product).product_id);
+    return { kind: 'checkin', eventId, gymId, productId, bookingNumber, user, at };
   }
   return { kind: 'unknown', eventType: type, eventId };
 }
@@ -160,7 +162,6 @@ export function classBody(style: StyleRow, productId: number) {
     description: (style.description?.trim() || `${style.name} dance class at Drop Studios.`).slice(0, 2000),
     bookable: true,
     visible: true,
-    is_virtual: false,
     product_id: productId,
     reference: style.slug,
   };
@@ -353,9 +354,8 @@ export function wellhubApi(cfg: WellhubConfig, fetchFn: typeof fetch = fetch) {
     answerBooking: (bookingNumber: string, answer: 'RESERVED' | 'REJECTED', reason?: string | null) =>
       call('PATCH', `/booking/v2${gym}/bookings/${encodeURIComponent(bookingNumber)}`, answerBody(answer, reason)),
     /**
-     * The studio cancels a booking. Wellhub's docs list status 5 as "Cancelled by the Gym" (with 2 for
-     * reserved and 3 for rejected); still to be confirmed in the sandbox. WELLHUB_GYM_CANCEL_STATUS overrides
-     * it (a number, or a status word such as CANCELED).
+     * The studio cancels a booking: v2 takes the status word CANCELLED_BY_GYM (the deprecated v1 used the
+     * number 5). WELLHUB_GYM_CANCEL_STATUS overrides it if the sandbox wants another value.
      */
     cancelBookingByGym: (bookingNumber: string, reason: string) =>
       call('PATCH', `/booking/v2${gym}/bookings/${encodeURIComponent(bookingNumber)}`,
@@ -369,7 +369,7 @@ export type WellhubApi = ReturnType<typeof wellhubApi>;
 
 export function gymCancelStatus(get: (k: string) => string | undefined = (k) => Deno.env.get(k)): number | string {
   const v = get('WELLHUB_GYM_CANCEL_STATUS')?.trim();
-  if (!v) return 5;
+  if (!v) return 'CANCELLED_BY_GYM';
   return /^\d+$/.test(v) ? Number(v) : v;
 }
 
@@ -381,12 +381,20 @@ const REJECT_TEXT: Record<string, string> = {
   unknown_slot: 'Class is no longer available',
 };
 
+/** Wellhub requires a reason_category on every rejection (Booking API, Validate Booking v2). */
+const REJECT_CATEGORY: Record<string, string> = {
+  class_full: 'CLASS_IS_FULL',
+  class_cancelled: 'CLASS_HAS_BEEN_CANCELED',
+  class_started: 'CHECK_IN_AND_CANCELATION_WINDOWS_CLOSED',
+  already_booked: 'USER_IS_ALREADY_BOOKED',
+  unknown_slot: 'CLASS_NOT_FOUND',
+};
+
 export function answerBody(answer: 'RESERVED' | 'REJECTED', reason?: string | null) {
   if (answer === 'RESERVED') return { status: 'RESERVED' };
   return {
     status: 'REJECTED',
     reason: REJECT_TEXT[reason ?? ''] ?? 'Class is not available',
-    // CLASS_IS_FULL is the only category Wellhub documents; the others go without one.
-    ...(reason === 'class_full' ? { reason_category: 'CLASS_IS_FULL' } : {}),
+    reason_category: REJECT_CATEGORY[reason ?? ''] ?? 'GENERAL_ERROR',
   };
 }
