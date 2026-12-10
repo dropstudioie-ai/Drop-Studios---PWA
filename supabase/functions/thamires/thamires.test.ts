@@ -203,3 +203,11 @@ Deno.test('thank-yous: a photo is attached for Thamires to compliment; a video i
   assertStringIncludes(JSON.stringify(lastReq.system), 'They shared a video, which you cannot watch');
   assertStringIncludes(PERSONA, 'never comment on anyone');
 });
+
+Deno.test('thank-yous: casual style, and a short AI intro with the robot emoji', async () => {
+  assertStringIncludes(PERSONA, 'Write like a friend from the studio');
+  assertStringIncludes(PERSONA, 'never copy them');
+  await draftReply({ client: fakeClient({ ...HANDOFF, reply: 'Hi!', needs_human: false, topic: 'thanks' }) },
+    { history: [{ from: 'member', text: '@sofia mentioned Drop in their Instagram Story.' }], knowledge: {}, disclose: true, task: 'thanks' });
+  assertStringIncludes(JSON.stringify(lastReq.system), 'Drop’s assistant 🤖');
+});
