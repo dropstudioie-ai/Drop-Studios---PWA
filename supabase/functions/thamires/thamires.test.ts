@@ -191,9 +191,14 @@ Deno.test('thank-yous get the time and recent thank-yous so each one reads diffe
 Deno.test('thank-yous: a photo is attached for Thamires to compliment; a video is flagged as unseen', async () => {
   const base = { history: [{ from: 'member' as const, text: '@ana mentioned Drop in their Instagram Story.' }], knowledge: {}, disclose: false, task: 'thanks' as const };
   const ok = { ...HANDOFF, reply: 'That spin! 🔥', needs_human: false, topic: 'thanks' };
-  await draftReply({ client: fakeClient(ok) }, { ...base, media: { kind: 'image', media_type: 'image/jpeg', data: 'AAAA' } });
+  await draftReply({ client: fakeClient(ok) }, { ...base, media: { kind: 'photo', images: [{ media_type: 'image/jpeg', data: 'AAAA' }] } });
   const msgs = lastReq.messages as { content: unknown }[];
   assertStringIncludes(JSON.stringify(msgs[msgs.length - 1].content), '"type":"image"');
+  await draftReply({ client: fakeClient(ok) }, { ...base, media: { kind: 'video_frames', images: [1, 2, 3].map(() => ({ media_type: 'image/jpeg' as const, data: 'AAAA' })) } });
+  const frames = lastReq.messages as { content: { type: string; text?: string }[] }[];
+  const blocks = frames[frames.length - 1].content;
+  assertEquals(blocks.filter((b) => b.type === 'image').length, 3);
+  assertStringIncludes(blocks[blocks.length - 1].text ?? '', '3 still frames from their video');
   await draftReply({ client: fakeClient(ok) }, { ...base, media: { kind: 'video' } });
   assertStringIncludes(JSON.stringify(lastReq.system), 'They shared a video, which you cannot watch');
   assertStringIncludes(PERSONA, 'never comment on anyone');

@@ -36,21 +36,30 @@ function dublinNow() {
 }
 
 interface Person { username?: string | null; display_name?: string | null; language?: string | null; language_offered?: boolean; memory?: string | null; last_inbound_at?: string | null }
-/** Download what they posted, so Thamires can compliment the photo. Videos can't be sent to the model, so only their kind is passed on. */
+/** Download what they posted, so Thamires can compliment it: a photo directly, a video as a few still frames
+ *  from the website's frames service (the model can look at images but can't watch video). */
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+async function videoFrames(url: string): Promise<ThanksMedia> {
+  try {
+    const res = await fetch(`${SITE}/api/frames`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }), signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) { console.error('frames failed', res.status, (await res.text()).slice(0, 200)); return { kind: 'video' }; }
+    const { frames } = await res.json() as { frames?: string[] };
+    return frames?.length ? { kind: 'video_frames', images: frames.slice(0, 4).map((data) => ({ media_type: 'image/jpeg' as const, data })) } : { kind: 'video' };
+  } catch (e) { console.error('frames failed', (e as Error).message); return { kind: 'video' }; }
+}
 async function postedMedia(url: string | null | undefined): Promise<ThanksMedia | undefined> {
   if (!url) return undefined;
-  if (/\.mp4(\?|$)/i.test(url)) return { kind: 'video' };
+  if (/\.mp4(\?|$)/i.test(url)) return await videoFrames(url);
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return undefined;
     const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-    if (type.startsWith('video/')) { await res.body?.cancel(); return { kind: 'video' }; }
+    if (type.startsWith('video/')) { await res.body?.cancel(); return await videoFrames(url); }
     const mt = IMAGE_TYPES.find((t) => t === type);
     if (!mt) { await res.body?.cancel(); return undefined; }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length > 4_500_000) return undefined; // above the model's image size limit
-    return { kind: 'image', media_type: mt, data: encodeBase64(bytes) };
+    return { kind: 'photo', images: [{ media_type: mt, data: encodeBase64(bytes) }] };
   } catch { return undefined; }
 }
 
