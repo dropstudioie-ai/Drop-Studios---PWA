@@ -160,10 +160,29 @@ Deno.test('created ids from the shapes Wellhub returns', () => {
   assertEquals(createdId({}), null);
 });
 
+Deno.test('checkin-booking-occurred: booking number from event_data.booking', () => {
+  const e = parseWellhubEvent({
+    event_type: 'checkin-booking-occurred',
+    event_data: {
+      booking: { booking_number: 'BK_ABC' }, user: { unique_token: '1000000000004' },
+      gym: { id: 891, title: 'Drop', product: { id: 77 } }, timestamp: 1666629613, expires_at: 1666630813,
+    },
+  });
+  assertEquals(e.kind, 'checkin');
+  if (e.kind !== 'checkin') return;
+  assertEquals(e.bookingNumber, 'BK_ABC');
+  assertEquals(e.productId, 77);
+  assertEquals(e.gymId, 891);
+});
+
 Deno.test('booking answers', () => {
   assertEquals(answerBody('RESERVED'), { status: 'RESERVED' });
   assertEquals(answerBody('REJECTED', 'class_full'), { status: 'REJECTED', reason: 'Class is full', reason_category: 'CLASS_IS_FULL' });
-  assertEquals(answerBody('REJECTED', 'class_cancelled'), { status: 'REJECTED', reason: 'Class was cancelled' });
+  assertEquals(answerBody('REJECTED', 'class_cancelled'), { status: 'REJECTED', reason: 'Class was cancelled', reason_category: 'CLASS_HAS_BEEN_CANCELED' });
+  assertEquals(answerBody('REJECTED', 'class_started').reason_category, 'CHECK_IN_AND_CANCELATION_WINDOWS_CLOSED');
+  assertEquals(answerBody('REJECTED', 'already_booked').reason_category, 'USER_IS_ALREADY_BOOKED');
+  assertEquals(answerBody('REJECTED', 'unknown_slot').reason_category, 'CLASS_NOT_FOUND');
+  assertEquals(answerBody('REJECTED', 'something_else').reason_category, 'GENERAL_ERROR');
 });
 
 Deno.test('API client: paths, headers and bodies', async () => {
@@ -206,7 +225,7 @@ Deno.test('stored webhook messages leave out location and phone number', () => {
 });
 
 Deno.test('studio cancellation: PATCH v2 booking with the gym-cancel status (overridable)', async () => {
-  assertEquals(gymCancelStatus(() => undefined), 5);
+  assertEquals(gymCancelStatus(() => undefined), 'CANCELLED_BY_GYM');
   assertEquals(gymCancelStatus(() => '5'), 5);
   assertEquals(gymCancelStatus(() => 'CANCELLED_BY_GYM'), 'CANCELLED_BY_GYM');
   let seen: { url: string; body: unknown } | null = null;
@@ -218,5 +237,5 @@ Deno.test('studio cancellation: PATCH v2 booking with the gym-cancel status (ove
     .cancelBookingByGym('BK_9', 'Teacher ill');
   assertEquals(seen!.url, 'https://w.test/booking/v2/gyms/891/bookings/BK_9');
   assertEquals((seen!.body as { reason: string }).reason, 'Teacher ill');
-  assertEquals((seen!.body as { status: unknown }).status, 5);
+  assertEquals((seen!.body as { status: unknown }).status, 'CANCELLED_BY_GYM');
 });

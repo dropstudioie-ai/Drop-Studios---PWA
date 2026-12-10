@@ -296,7 +296,12 @@ Setup (sandbox first):
    `WELLHUB_PRODUCT_ID` is only needed if the gym has more than one product
    (`GET /setup/v1/gyms/<gym>/products`); with one, it is picked automatically.
    `WELLHUB_GYM_CANCEL_STATUS` sets the status sent when the studio cancels a
-   Wellhub booking (default `5`, "Cancelled by the Gym" in Wellhub's docs; confirm in the sandbox).
+   Wellhub booking (default `CANCELLED_BY_GYM`, the v2 value; v1 used `5`).
+   Every rejected booking is sent with a `reason_category` (`CLASS_IS_FULL`, `CLASS_HAS_BEEN_CANCELED`,
+   `CHECK_IN_AND_CANCELATION_WINDOWS_CLOSED`, `USER_IS_ALREADY_BOOKED`, `CLASS_NOT_FOUND`, else `GENERAL_ERROR`).
+   The webhook replies within Wellhub's 1-second limit and makes its Wellhub calls after the reply;
+   wellhub-sync retries any that fail. Wellhub's reference for all of this is their
+   "wellhub-ots-integration" skill (v0.3.3, docs snapshot 2026-11).
 3. Deploy:
    ```bash
    npx supabase functions deploy wellhub-sync --no-verify-jwt

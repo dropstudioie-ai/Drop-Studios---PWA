@@ -1724,9 +1724,10 @@ run('database: plans, booking, allowances, pauses, security', () => {
     it('instructors can’t change an approved workshop price or spam events', async () => {
       const t = await teacher('Hardened');
       const st = await styleId('heels');
+      // 06:00–08:00, a time no rental test uses (10 weeks ahead is the same weekday as today, so 10:00 clashed on Wednesdays).
       const base = `date_trunc('day', now()) + interval '70 days'`;
       const [w] = await as<{ r: { event_id: string } }>(db, user(t.uid),
-        `select request_workshop('Price Test', $1, ${base} + interval '10 hours', ${base} + interval '12 hours', 20, 3000) r`, [st]);
+        `select request_workshop('Price Test', $1, ${base} + interval '6 hours', ${base} + interval '8 hours', 20, 3000) r`, [st]);
       await as(db, user(admin), `select admin_decide_workshop($1, true)`, [w.r.event_id]);
       await expectError(as(db, user(t.uid), `select update_event($1, 'Price Test', null, null, null, null, 20, 100, null)`, [w.r.event_id]), 'price_change_needs_admin');
       await as(db, user(admin), `select update_event($1, 'Price Test', null, null, null, null, 20, 2500, null)`, [w.r.event_id]);
@@ -2620,7 +2621,8 @@ run('database: plans, booking, allowances, pauses, security', () => {
         await as(db, service, `select fulfill_payment($1, 'square', $3, $2, 2500, 'eur')`, [c.payment_id, `evt_${randomUUID()}`, ref]);
         return r.booking_ids[0];
       };
-      const moveTo = (id: string, days: number) => db.query(`update rental_bookings set starts_at = now() + ($2::numeric * interval '1 day'), ends_at = now() + ($2::numeric * interval '1 day') + interval '1 hour' where id = $1`, [id, days]);
+      // 03:00 on that day: no other test books then (moving by the clock time could clash with them).
+      const moveTo = (id: string, days: number) => db.query(`update rental_bookings set starts_at = date_trunc('day', now()) + ($2::numeric * interval '1 day') + interval '3 hours', ends_at = date_trunc('day', now()) + ($2::numeric * interval '1 day') + interval '4 hours' where id = $1`, [id, days]);
       const cancel = async (id: string) => (await as<{ x: { refund_cents: number } }>(db, user(u), `select cancel_rental($1, null, 'Our event was postponed') x`, [id]))[0].x.refund_cents;
 
       const early = await paid(8, 'pi_pol1');
