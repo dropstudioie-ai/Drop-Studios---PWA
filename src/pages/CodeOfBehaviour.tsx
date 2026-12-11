@@ -3,7 +3,7 @@ import { STUDIO } from '../config/studio';
 import { formatKey } from '../domain/time';
 
 /** Date of the current Code of Behaviour. Reviewed together with the Child Safeguarding Statement. */
-export const CODE_UPDATED = '2026-12-08';
+export const CODE_UPDATED = '2026-12-11';
 
 const DLP = { name: 'Jorge dos Santos', phone: STUDIO.phone, phoneHref: STUDIO.phoneHref };
 
@@ -29,7 +29,7 @@ export function CodeOfBehaviour() {
             <li>Don’t film or photograph anyone under 18. When you film yourself or a class, make sure no teen is in shot. Only film other adults with their agreement.</li>
             <li>Don’t film or take photos in changing rooms or toilets, ever.</li>
             <li>When teens are in the studio, change in a cubicle or a separate area where possible.</li>
-            <li>No alcohol, drugs or vaping in the studio. Nobody attends class under the influence.</li>
+            <li>No drugs or vaping in the studio, and no alcohol in the dance room. Alcohol is only served at the bar in reception, to over-18s. Nobody attends class under the influence.</li>
             <li>Don’t swear at people, and keep language suitable when teens are in class.</li>
             <li>
               If you are worried about a teen, or about how someone is behaving towards one, tell the teacher or {DLP.name} (Designated
