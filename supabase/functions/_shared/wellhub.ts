@@ -379,6 +379,7 @@ const REJECT_TEXT: Record<string, string> = {
   class_started: 'Class has already started',
   already_booked: 'Already booked into this class',
   unknown_slot: 'Class is no longer available',
+  one_class_a_day: 'One class a day with Wellhub at Drop',
 };
 
 /** Wellhub requires a reason_category on every rejection (Booking API, Validate Booking v2). */
@@ -388,6 +389,7 @@ const REJECT_CATEGORY: Record<string, string> = {
   class_started: 'CHECK_IN_AND_CANCELATION_WINDOWS_CLOSED',
   already_booked: 'USER_IS_ALREADY_BOOKED',
   unknown_slot: 'CLASS_NOT_FOUND',
+  one_class_a_day: 'USAGE_RESTRICTION',
 };
 
 export function answerBody(answer: 'RESERVED' | 'REJECTED', reason?: string | null) {

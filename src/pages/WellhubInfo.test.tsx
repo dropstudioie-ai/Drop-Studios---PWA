@@ -14,6 +14,7 @@ describe('Wellhub page', () => {
     expect(text).toContain('up to 3 weeks ahead');
     expect(text).toContain('check in on the Wellhub app');
     expect(text).toContain('without booking');
+    expect(text).toContain('one Drop class a day');
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
   });
 });

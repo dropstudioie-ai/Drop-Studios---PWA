@@ -99,13 +99,15 @@ export const setWellhubPayout = async (month: string, cents: number | null, visi
 export const WELLHUB_REJECT: Record<string, string> = {
   class_full: 'Class full', class_cancelled: 'Class cancelled', class_started: 'Class had started',
   already_booked: 'Already booked', unknown_slot: 'Class no longer on Wellhub',
+  one_class_a_day: 'Already has a class that day',
 };
 export const WELLHUB_STATUS: Record<string, string> = {
   reserved: 'Booked', upcoming: 'Booked', attended: 'Came', no_show: 'No-show', cancelled: 'Cancelled', late_cancelled: 'Late cancel',
   cancelled_by_studio: 'Cancelled by studio', rejected: 'Turned down', expired: 'Expired (no answer)',
 };
 export const WELLHUB_UNMATCHED: Record<string, string> = {
-  no_class: 'No class on at that time', class_full: 'Class was full', unknown: 'Not matched',
+  no_class: 'No class on at that time', class_full: 'Class was full', one_class_a_day: 'Already had a class today',
+  unknown: 'Not matched',
 };
 
 /**

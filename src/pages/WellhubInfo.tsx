@@ -31,7 +31,7 @@ export function WellhubInfo() {
           <h2 className="text-xl font-black">2. Book your class</h2>
           <p className="mt-1 text-ink-soft">
             Book in the Wellhub app, up to {durationLabel(windowDays)} ahead. Members and Wellhub guests share the same spots, so if the class is full the app will tell you
-            straight away.
+            straight away. With Wellhub you can take <strong>one Drop class a day</strong>, so a second booking for the same day is turned down.
           </p>
         </div>
 
@@ -46,8 +46,8 @@ export function WellhubInfo() {
         <div>
           <h2 className="text-xl font-black">No booking? Just come</h2>
           <p className="mt-1 text-ink-soft">
-            If a class is on and has space, you can turn up and check in on the Wellhub app without booking, and you’re in. If it’s full, we can’t fit you in,
-            so booking ahead is the safest way to get a spot.
+            If a class is on and has space, you can turn up and check in on the Wellhub app without booking, and you’re in (as long as it’s your only class with us that day).
+            If it’s full, we can’t fit you in, so booking ahead is the safest way to get a spot.
           </p>
         </div>
 

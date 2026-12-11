@@ -286,7 +286,10 @@ answers "not configured" and the webhook refuses every message. Still to do: the
 Setup (sandbox first):
 1. Apply migrations `20270112000001_wellhub.sql`, `20270112000002_wellhub_admin.sql`,
    `20270112000003_wellhub_alerts.sql` and `20270112000004_wellhub_assistant.sql`
-   (all applied to the live database on 8 Dec 2026).
+   (all applied to the live database on 8 Dec 2026), then
+   `20270112000006_wellhub_one_class_a_day.sql`: Wellhub pays for one visit per member per day,
+   so a second booking for the same (Dublin) day is turned down (`USAGE_RESTRICTION`) and a
+   walk-in after a class that day gets no spot.
 2. Save the secrets (the API token and webhook secret come from Wellhub; never
    commit them or put them in Vercel):
    ```bash
