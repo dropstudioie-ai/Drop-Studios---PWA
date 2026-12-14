@@ -285,6 +285,10 @@ function Attention({ r, reload }: { r: WellhubReport; reload: () => void }) {
           </>}
           {a.visits_not_confirmed.length > 0 && <>
             <p className="mt-3 font-semibold">Visits Wellhub hasn’t confirmed (not paid yet)</p>
+            <p className="text-xs text-muted">
+              If “Ask Wellhub again” doesn’t work, confirm the visit by hand on the check-in validation page of the Wellhub Partners Portal.
+              Wellhub only accepts a confirmation within 20 minutes of the guest’s check-in on the app.
+            </p>
             <ul className="divide-y divide-danger/20">{a.visits_not_confirmed.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span>{x.full_name ?? 'Wellhub member'} · {x.title ?? ''} · {fmt.dateTime(x.checked_in_at)}{x.manual ? ' · checked in by staff' : ''}

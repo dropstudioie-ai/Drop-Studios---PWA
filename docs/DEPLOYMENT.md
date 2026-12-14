@@ -332,10 +332,55 @@ Setup (sandbox first):
 7. Test with Wellhub's simulation endpoints (`/helper/v1/gyms/<gym>/simulate/...`):
    book, cancel, late-cancel and check in with their test users
    (1000000000001–1000000000010). Each should appear on the class list.
-8. Going live: production token, gym id and webhook secret from Wellhub,
-   `WELLHUB_ENV=production`, then repeat steps 4–6.
+8. Going live: see "Go-live checklist" below.
 9. Finance: in Admin → Wellhub, add the per-visit rate from the Wellhub
    contract, and record each monthly payout when Wellhub's statement arrives.
+
+### Wellhub go-live checklist
+
+Status on 14 Dec 2026: sandbox fully tested (sync, bookings, cancellations,
+refusals, check-in validation, signed webhooks); waiting on Wellhub for
+production access. Do these in order on go-live day.
+
+Before:
+- [ ] From Wellhub: production API token, production gym id, the product(s)
+      the classes go under, the production webhook secret (one-time links,
+      opened by the owner only), and confirmation that they registered the
+      webhook URL for booking-requested, booking-canceled,
+      booking-late-canceled, checkin-booking-occurred and checkin.
+- [ ] Per-visit rate entered in Admin → Wellhub (finance).
+- [ ] Teachers briefed (the "How Wellhub guests check in" note on the class
+      list), and the owner can log in to the Wellhub Partners Portal.
+
+Switch over (owner enters every secret value; nobody pastes them in chat):
+1. Pause the sync so nothing is sent half-way:
+   `select cron.alter_job((select jobid from cron.job where jobname = 'drop-wellhub-sync'), active := false);`
+2. Supabase → Edge Functions → Secrets: replace `WELLHUB_API_TOKEN` and
+   `WELLHUB_WEBHOOK_SECRET` with the production values; set
+   `WELLHUB_ENV=production`, `WELLHUB_GYM_ID` and `WELLHUB_PRODUCT_ID` to the
+   production ones. Update the vault copy too (it signs test messages):
+   `select vault.update_secret((select id from vault.secrets where name = 'wellhub_webhook_secret'), '<secret>');`
+3. Dry run (step 4 above) and check the list of classes and sessions it would
+   create. Only then run it for real and turn the sync back on
+   (`active := true`).
+4. Check in the Wellhub Partners Portal (or ask Wellhub) that the classes
+   appear with the right times, teachers and spaces.
+5. First real booking: a staff member with Wellhub books a class, checks in on
+   the app, and it shows green ("Visit confirmed by Wellhub") on the class
+   list and as Confirmed in Admin → Wellhub.
+6. Turn on the website links: `WELLHUB_ON_SITE = true` in
+   `src/config/studio.ts`, merge, and check `/wellhub`, the menu and the
+   Memberships page. Thamires starts talking about Wellhub by herself once
+   live classes are listed.
+
+After:
+- Admin → Wellhub "Needs a look" and the daily alert email cover unanswered
+  bookings, a stopped sync and unconfirmed visits.
+- If our system is down when a guest checks in, the owner confirms the visit
+  by hand on the check-in validation page of the Wellhub Partners Portal,
+  within 20 minutes of the guest's app check-in.
+- Sandbox rows (environment `sandbox`) stay separate and are cleaned up by the
+  normal retention job; they never count in the live report.
 
 ## 9. "Get the app" link
 

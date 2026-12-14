@@ -2564,8 +2564,8 @@ run('database: plans, booking, allowances, pauses, security', () => {
       // The first Sunday of next month, 16:00–20:00, every week of that month.
       const first = (await db.query(`select ((d + ((7 - extract(isodow from d)::int) % 7)) + time '16:00') at time zone 'Europe/Dublin' t
         from (select (date_trunc('month', current_date) + interval '1 month')::date d) x`)).rows[0].t as Date;
-      // Other tests create classes relative to "now"; keep these Sunday afternoons free of them whatever date the tests run.
-      await db.query(`update class_sessions set status = 'cancelled' where status = 'scheduled' and starts_at >= $1 and starts_at < $1::timestamptz + interval '70 days'
+      // Other tests create classes relative to "now"; keep these Sundays free of them (all day, as one starting before 16:00 can run into the rental) whatever date and time the tests run.
+      await db.query(`update class_sessions set status = 'cancelled' where status = 'scheduled' and starts_at >= $1::timestamptz - interval '1 day' and starts_at < $1::timestamptz + interval '70 days'
         and extract(isodow from starts_at at time zone 'Europe/Dublin') = 7`, [first]);
       const [{ r }] = await as<{ r: { booking_ids: string[]; series_id: string; total_cents: number } }>(db, user(zouk), `select request_rental($1, $2, false, 'Zouk practice', 'Zouk team', 20, true, true) r`, [first, plus(first, 240)]);
       expect(r.booking_ids.length).toBeGreaterThanOrEqual(4);

@@ -240,6 +240,11 @@ function WellhubGuests({ list, canMark, isAdmin, onChanged }: { list: WellhubRos
           <li>Someone with no booking can check in on the app if the class has space. They appear here as a walk-in.</li>
           <li>If a guest is here but not green, ask them to check in on the Wellhub app. Wellhub only pays Drop for visits checked in on the app.</li>
           <li>Use <strong>Check in</strong> only if their app isn’t working. It marks them as here, but the visit stays “not confirmed” until they check in on the app.</li>
+          <li>
+            If a guest has checked in on the app but doesn’t turn green within a few minutes, message the studio owner straight away with their name and the class.
+            Wellhub must confirm the visit within 20 minutes of their app check-in, and the owner can do it by hand in the Wellhub Partners Portal.
+          </li>
+          <li>Wellhub guests can take one Drop class a day. A second booking or walk-in on the same day is turned down, so they won’t appear here for it.</li>
           <li>Wellhub guests have no profile photo here, so ask their name.</li>
         </ul>
       </details>
