@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
   if (!data.matched) console.warn(`Wellhub check-in not confirmed (${data.reason})`, event.at.toISOString());
   const reply = await done({ checkin: data.checkin_id, matched: data.matched, walk_in: data.walk_in, reason: data.reason ?? null });
   await afterReply(async () => {
-    if (data.matched && !data.validated) await validateCheckin(db, api, data.checkin_id, event.user.id);
+    if (data.matched && !data.validated) await validateCheckin(db, api, data.checkin_id, event.user.id, [5_000, 15_000]);
     // A walk-in took a spot: tell Wellhub the class has one fewer.
     if (data.walk_in && !data.repeat && data.session_id) await runSync(db, api, cfg, { onlySessionId: data.session_id });
   });

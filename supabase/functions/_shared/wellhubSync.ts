@@ -186,7 +186,8 @@ async function followUps(db: SupabaseClient, api: WellhubApi, cfg: WellhubConfig
     .eq('environment', env).is('validated_at', null).not('booking_id', 'is', null)
     .gt('created_at', new Date(Date.now() - 30 * 60_000).toISOString());
   for (const c of checkins ?? []) {
-    if (c.validate_error && !/^(5\d\d|network)/.test(c.validate_error)) continue;
+    // 404 too: Wellhub can take a moment to record a check-in, so "not found" just after it arrives is worth asking again.
+    if (c.validate_error && !/^(5\d\d|404|network)/.test(c.validate_error)) continue;
     result.checkinsRetried++;
     await validateCheckin(db, api, c.id, c.wellhub_user_id);
   }
@@ -204,14 +205,23 @@ export async function sendAnswer(db: SupabaseClient, api: WellhubApi,
   }
 }
 
-export async function validateCheckin(db: SupabaseClient, api: WellhubApi, checkinId: string, wellhubUserId: string) {
-  try {
-    await api.validateCheckin(wellhubUserId);
-    await db.from('wellhub_checkins').update({ validated_at: new Date().toISOString(), validate_error: null }).eq('id', checkinId);
-    return true;
-  } catch (e) {
-    await db.from('wellhub_checkins').update({ validate_error: errorText(e) }).eq('id', checkinId);
-    return false;
+// waitsMs: when Wellhub says the check-in isn't found (it can take a few seconds to record one), wait this long and ask
+// again, once per entry. Used right after a check-in arrives; staff get an answer at once and the sync retries later.
+export async function validateCheckin(db: SupabaseClient, api: WellhubApi, checkinId: string, wellhubUserId: string,
+  waitsMs: number[] = []) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await api.validateCheckin(wellhubUserId);
+      await db.from('wellhub_checkins').update({ validated_at: new Date().toISOString(), validate_error: null }).eq('id', checkinId);
+      return true;
+    } catch (e) {
+      if (e instanceof WellhubApiError && e.status === 404 && attempt < waitsMs.length) {
+        await new Promise((r) => setTimeout(r, waitsMs[attempt]));
+        continue;
+      }
+      await db.from('wellhub_checkins').update({ validate_error: errorText(e) }).eq('id', checkinId);
+      return false;
+    }
   }
 }
 
