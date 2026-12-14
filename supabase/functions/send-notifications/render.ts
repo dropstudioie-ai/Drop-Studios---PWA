@@ -69,7 +69,9 @@ const wellhubError = (raw: unknown): string => {
   const what = status >= 500 ? 'Wellhub had a problem' : status === 401 || status === 403 ? 'Wellhub refused it' : `Wellhub error ${status}`;
   return detail ? `${what} (${String(detail).slice(0, 120)})` : what;
 };
-const WELLHUB_UNCOUNTED: Record<string, string> = { no_class: 'no class on at that time', class_full: 'the class was full' };
+const WELLHUB_UNCOUNTED: Record<string, string> = {
+  no_class: 'no class on at that time', class_full: 'the class was full', one_class_a_day: 'they already had a class that day',
+};
 
 export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Message | null {
   const hi = n.full_name ? `Hi ${n.full_name.split(' ')[0]},` : 'Hi,';

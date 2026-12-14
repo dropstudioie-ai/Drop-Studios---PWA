@@ -77,8 +77,8 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
 
   it('cancelling (in time or late) gives the spot back, once', async () => {
     const { sessionId, slotId } = await listedSession();
-    await request('BK_C1', slotId, '1000000000002');
-    await request('BK_C2', slotId, '1000000000003');
+    await request('BK_C1', slotId, '1000000000102'); // own guests: one class a day each
+    await request('BK_C2', slotId, '1000000000103');
     expect(await booked(sessionId)).toBe(2);
     expect(await cancel('BK_C1')).toMatchObject({ found: true, status: 'cancelled', repeat: false });
     expect(await cancel('BK_C2', true)).toMatchObject({ status: 'late_cancelled' });
@@ -112,6 +112,26 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
     const [{ n }] = await as<{ n: number }>(db, service, `select wellhub_expire_unanswered('sandbox') n`);
     expect(n).toBe(1);
     expect(await booked(sessionId)).toBe(1);
+  });
+
+  it('one class a day: a second booking that day is turned down; another day, or after cancelling, is fine', async () => {
+    const guest = '1000000000010';
+    const at = async (dayOffset: number, hour: number) => {
+      const { rows: [{ ts }] } = await db.query(
+        `select ((date_trunc('day', now() at time zone 'Europe/Dublin') + make_interval(days => $1, hours => $2)) at time zone 'Europe/Dublin') ts`,
+        [dayOffset, hour]);
+      const { sessionId, slotId } = await listedSession();
+      await db.query(`update class_sessions set starts_at = $2, ends_at = $2::timestamptz + interval '1 hour' where id = $1`, [sessionId, ts]);
+      return { sessionId, slotId };
+    };
+    const first = await at(5, 10), second = await at(5, 19), nextDay = await at(6, 10);
+    expect(await request('BK_DAY1', first.slotId, guest)).toMatchObject({ answer: 'RESERVED' });
+    expect(await request('BK_DAY2', second.slotId, guest)).toMatchObject({ answer: 'REJECTED', reason: 'one_class_a_day' });
+    expect(await booked(second.sessionId)).toBe(0);
+    expect(await request('BK_DAY3', nextDay.slotId, guest)).toMatchObject({ answer: 'RESERVED' });
+    expect(await request('BK_DAY4', second.slotId, '1000000000011')).toMatchObject({ answer: 'RESERVED' }); // other guests unaffected
+    await cancel('BK_DAY1');
+    expect(await request('BK_DAY5', second.slotId, guest)).toMatchObject({ answer: 'RESERVED' });
   });
 
   it('check-in matches the booking for the class running now and marks it attended', async () => {
@@ -159,6 +179,20 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
     await db.query(`delete from class_sessions where title = 'Workshop'`);
   });
 
+  it('walk-in after already coming to a class today gets no spot', async () => {
+    await clearRunning();
+    const guest = '1000000000012';
+    // Came to a class earlier today (checked in).
+    const earlier = await listedSession({ startsInMinutes: -5 });
+    await db.query(`update class_sessions set starts_at = date_trunc('day', now()) + interval '1 minute', ends_at = date_trunc('day', now()) + interval '2 minutes' where id = $1`, [earlier.sessionId]);
+    await db.query(`insert into wellhub_bookings (environment, booking_number, session_id, wellhub_slot_id, wellhub_class_id, wellhub_user_id, status, holds_spot, answer)
+      values ('sandbox', 'BK_EARLIER', $1, $2, 77, $3, 'attended', true, 'RESERVED')`, [earlier.sessionId, earlier.slotId, guest]);
+    const now = await listedSession({ startsInMinutes: -10, capacity: 5, booked: 1 });
+    expect(await checkin('ev-second', guest)).toMatchObject({ matched: false, walk_in: false, reason: 'one_class_a_day' });
+    expect(await booked(now.sessionId)).toBe(1);
+    await db.query(`update class_sessions set status = 'cancelled' where id = $1`, [now.sessionId]);
+  });
+
   it('members and staff cannot call the Wellhub functions or read its tables; admins can read', async () => {
     const member = await createUser(db, 'WellhubNosy');
     await expect(as(db, user(member), `select wellhub_request_booking('sandbox', 'BK_X', 1, 1, '1', null, null)`)).rejects.toThrow(/permission denied/);
@@ -169,8 +203,8 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
 
   it('the class list shows Wellhub guests holding a spot', async () => {
     const { sessionId, slotId } = await listedSession();
-    await request('BK_LIST', slotId, '1000000000001');
-    await request('BK_GONE', slotId, '1000000000002');
+    await request('BK_LIST', slotId, '1000000000101'); // own guests: one class a day each
+    await request('BK_GONE', slotId, '1000000000104');
     await cancel('BK_GONE');
     const [{ r }] = await as<{ r: { booked_count: number; wellhub: { full_name: string; status: string }[] } }>(db, user(admin), `select staff_roster($1) r`, [sessionId]);
     expect(r.booked_count).toBe(1);
@@ -368,6 +402,7 @@ run('database: Wellhub bookings, cancellations and check-ins', () => {
     const w = await said();
     expect(w).toContain('book Drop classes in the Wellhub app');
     expect(w).toContain('up to 21 days ahead');
+    expect(w).toContain('one Drop class a day');
     expect(w).toContain('https://www.dropstudios.ie/wellhub');
     await db.query(`delete from wellhub_slots where wellhub_slot_id = 555001`);
   });

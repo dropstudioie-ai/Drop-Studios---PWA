@@ -182,6 +182,7 @@ Deno.test('booking answers', () => {
   assertEquals(answerBody('REJECTED', 'class_started').reason_category, 'CHECK_IN_AND_CANCELATION_WINDOWS_CLOSED');
   assertEquals(answerBody('REJECTED', 'already_booked').reason_category, 'USER_IS_ALREADY_BOOKED');
   assertEquals(answerBody('REJECTED', 'unknown_slot').reason_category, 'CLASS_NOT_FOUND');
+  assertEquals(answerBody('REJECTED', 'one_class_a_day'), { status: 'REJECTED', reason: 'One class a day with Wellhub at Drop', reason_category: 'USAGE_RESTRICTION' });
   assertEquals(answerBody('REJECTED', 'something_else').reason_category, 'GENERAL_ERROR');
 });
 
