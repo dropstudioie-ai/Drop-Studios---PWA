@@ -145,7 +145,8 @@
 [data-staff-theme='night'] [class*='bg-danger/15'] { background-color: #fde2e2; --color-ink: #0b1020; }
 [data-staff-theme='night'] .card { border-color: transparent; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
 [data-staff-theme='night'] .btn-accent { box-shadow: 0 0 0 3px rgba(255, 122, 0, .25), 0 8px 20px rgba(255, 122, 0, .35); }
-[data-staff-theme='night'] .btn-ghost { color: #fff; }
+/* Light text on the dark page, dark text on cards (ink flips per surface). */
+[data-staff-theme='night'] .btn-ghost { color: var(--color-ink); }
 [data-staff-theme='night'] > :is(header, nav, footer)[class] { background: #0b1230; border-color: #2a3566; color: #fff; --color-ink: #fff; --color-ink-soft: #d3daf3; --color-muted: #a9b3d3; }
 [data-staff-theme='night'] > :is(header, footer)[class] svg { filter: invert(1) hue-rotate(180deg); }
 
