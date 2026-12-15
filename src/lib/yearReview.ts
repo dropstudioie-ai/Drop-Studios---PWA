@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { instructorArt } from '../config/classImages';
 
 export interface YearReview {
   year: number;
@@ -35,6 +36,22 @@ const ART = new Set(['choreography', 'commercial', 'fitdance', 'heels', 'hip-hop
 /** Drop's class artwork (1080×1350) for a style, or a studio photo (1125×2000) when a style has none. */
 export const styleArt = (slug: string | null | undefined) => (slug && ART.has(slug) ? `/classes/${slug}.webp` : '/studio/photo-61.webp');
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * The recap's artwork: when their favourite instructor has their own artwork for their favourite style
+ * (João on FitDance), use it so the photo matches the name; the colour follows their favourite day. Else the style's.
+ */
+export async function recapArt(r: YearReview, instructorId?: string | null): Promise<string> {
+  const fav = r.styles[0];
+  let id = instructorId;
+  if (id === undefined && fav?.slug && r.instructor?.name) {
+    const { data } = await supabase.from('instructors').select('id').eq('full_name', r.instructor.name).maybeSingle();
+    id = (data as { id: string } | null)?.id ?? null;
+  }
+  return instructorArt(fav?.slug, id, r.favourite_day ? WEEKDAYS.indexOf(r.favourite_day) : -1)?.card ?? styleArt(fav?.slug);
+}
+
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const loadImg = async (src: string) => {
@@ -47,7 +64,7 @@ const loadImg = async (src: string) => {
  * The shareable Story (1080×1920): their favourite style's artwork, the number of classes in big type,
  * styles tried, favourite instructor and how they rank. Photos are never drawn above 100% of their pixels.
  */
-export async function renderYearReview(r: YearReview): Promise<Blob> {
+export async function renderYearReview(r: YearReview, artSrc?: string): Promise<Blob> {
   const HEAD = '"Archivo Variable", Archivo, "Inter Variable", sans-serif', BODY = '"Inter Variable", Inter, sans-serif';
   await Promise.all([`900 200px ${HEAD}`, `800 44px ${BODY}`, `600 36px ${BODY}`, `900 64px ${HEAD}`].map((f) => document.fonts.load(f).catch(() => null)));
   await document.fonts.ready;
@@ -68,7 +85,7 @@ export async function renderYearReview(r: YearReview): Promise<Blob> {
 
   // Favourite style's artwork in a card (840×1050 from 1080×1350 = 78%; a studio photo is cropped, never enlarged).
   const fav = r.styles[0];
-  const art = await loadImg(styleArt(fav?.slug));
+  const art = await loadImg(artSrc ?? await recapArt(r).catch(() => styleArt(fav?.slug)));
   const hasArt = Boolean(fav?.slug && ART.has(fav.slug));
   const ax = 120, ay = 160, aw = 840, ah = 1050;
   g.save();

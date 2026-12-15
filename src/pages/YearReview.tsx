@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useAsync } from '../lib/useAsync';
-import { fetchYearReview, MONTHS, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
+import { fetchYearReview, MONTHS, recapArt, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
 import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_SECONDS, VIDEO_W, type VideoAssets } from '../lib/yearReviewVideo';
 import { photoUrl } from '../lib/avatar';
 import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
@@ -50,7 +50,8 @@ const PLAIN: Look = { photo: null, cartoon: null };
 
 export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
   const navigate = useNavigate();
-  const slides = useMemo(() => buildSlides(r, look), [r, look]);
+  const art = useAsync(() => recapArt(r).catch(() => styleArt(r.styles[0]?.slug)), [r]);
+  const slides = useMemo(() => buildSlides(r, look, art.data ?? styleArt(r.styles[0]?.slug)), [r, look, art.data]);
   const [i, setI] = useState(0);
   const last = i === slides.length - 1;
   useEffect(() => {
@@ -82,7 +83,7 @@ export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
 const Big = ({ children }: { children: ReactNode }) => <p className="text-[5.5rem] font-black leading-none text-accent-500">{children}</p>;
 const Kicker = ({ children }: { children: ReactNode }) => <p className="text-sm font-extrabold uppercase tracking-widest text-accent-400">{children}</p>;
 
-function buildSlides(r: YearReview, look: Look): ReactNode[] {
+function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
   const name = r.first_name || 'you';
   if (r.classes === 0) {
     return [
@@ -115,7 +116,7 @@ function buildSlides(r: YearReview, look: Look): ReactNode[] {
     s.push(
       <div key="style">
         <Kicker>{r.styles.length === 1 ? 'Loyal to one style' : `You tried ${r.styles.length} styles`}</Kicker>
-        <img src={styleArt(fav.slug)} alt="" className="mt-4 w-full max-w-xs rounded-3xl object-cover shadow-2xl" style={{ aspectRatio: '4 / 5' }} />
+        <img src={artSrc} alt="" className="mt-4 w-full max-w-xs rounded-3xl object-cover shadow-2xl" style={{ aspectRatio: '4 / 5' }} />
         <p className="mt-4 text-3xl font-black">{fav.style} was your thing</p>
         <p className="text-white/80">{fav.classes} {fav.classes === 1 ? 'class' : 'classes'}</p>
         {r.styles.length > 1 && (

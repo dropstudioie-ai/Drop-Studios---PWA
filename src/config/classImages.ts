@@ -18,17 +18,17 @@ const BY_INSTRUCTOR: Record<string, Record<string, string | Record<number, strin
 };
 const FALLBACK_DAY: Record<string, string> = { 'f492a29e-4d0b-49de-b8ae-5683b6ef182a': 'fitdance-joao-pink' };
 
+/** The instructor's own artwork for a style (weekday 0 = Sun picks the colour), or null when they have none. */
+export function instructorArt(slug: string | null | undefined, instructorId: string | null | undefined, weekday = -1): { card: string; wide: string } | null {
+  const entry = slug && instructorId ? BY_INSTRUCTOR[slug]?.[instructorId] : undefined;
+  const own = typeof entry === 'string' ? entry : entry ? entry[weekday] ?? FALLBACK_DAY[instructorId!] : undefined;
+  return own ? { card: `/classes/${own}.webp`, wide: `/classes/${own}-wide.webp` } : null;
+}
+
 /** The image for one class: the instructor's own if they have one, else the style's. */
 export function sessionImage(slug: string | null | undefined, instructorId: string | null | undefined, startsAt?: string) {
-  const entry = slug && instructorId ? BY_INSTRUCTOR[slug]?.[instructorId] : undefined;
-  let own: string | undefined;
-  if (typeof entry === 'string') own = entry;
-  else if (entry) {
-    const day = startsAt ? new Date(`${localDateKey(new Date(startsAt))}T12:00:00Z`).getUTCDay() : -1;
-    own = entry[day] ?? FALLBACK_DAY[instructorId!];
-  }
-  if (own) return { card: `/classes/${own}.webp`, wide: `/classes/${own}-wide.webp` };
-  return classImage(slug);
+  const day = startsAt ? new Date(`${localDateKey(new Date(startsAt))}T12:00:00Z`).getUTCDay() : -1;
+  return instructorArt(slug, instructorId, day) ?? classImage(slug);
 }
 
 // Real photos from each style's classes (public/studio/photo-N.webp), shown on the class page.
