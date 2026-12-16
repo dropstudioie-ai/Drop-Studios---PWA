@@ -1,4 +1,4 @@
-// A cartoon head inspired by a member's profile photo. Claude picks the features once
+// A chibi cartoon head inspired by a member's profile photo. Claude picks the features once
 // (supabase/functions/year-avatar, keep OPTIONS there in sync); this draws them, animated.
 import { supabase } from './supabase';
 
@@ -31,7 +31,7 @@ export function shade(hex: string, f: number) {
 export const skinColour = (t: CartoonTraits) => SKIN[t.skin] ?? SKIN.medium!;
 
 /** Face half-width and half-height for each face shape. */
-const FACE: Record<string, [number, number]> = { round: [126, 124], oval: [118, 132], long: [108, 144], square: [124, 128], heart: [122, 132] };
+const FACE: Record<string, [number, number]> = { round: [136, 122], oval: [130, 128], long: [122, 140], square: [134, 124], heart: [132, 128] };
 const LIP: Record<string, string> = { pink: '#e2557f', red: '#c8102e', berry: '#8e2350' };
 
 /** Traces the outline of the face in its shape. */
@@ -107,70 +107,63 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
   if (layer === 'back') return;
   // ---- ears ----
   for (const s of [-1, 1]) {
-    ell(s * (FX - 2), 12, 24, 32, skin); ell(s * (FX + 2), 14, 10, 16, shade(skin, -0.18));
-    if (tr.earrings) { g.strokeStyle = '#ffd23f'; lw(6); g.beginPath(); g.arc(s * (FX + 4), 52, 11, 0, Math.PI * 2); g.stroke(); }
+    ell(s * (FX - 4), 22, 20, 26, skin); ell(s * FX, 24, 8, 13, shade(skin, -0.18));
+    if (tr.earrings) { g.strokeStyle = '#ffd23f'; lw(6); g.beginPath(); g.arc(s * (FX + 2), 58, 10, 0, Math.PI * 2); g.stroke(); }
   }
-  // ---- face ----
+  // ---- face: chibi, wide with a small chin ----
   facePath(g, tr.face_shape, FX, FY); g.fillStyle = skin; g.fill();
-  g.strokeStyle = shade(skin, -0.25); lw(5); g.stroke();
-  // cheeks
-  g.globalAlpha = 0.28; ell(-68, 42, 24, 15, '#ff6b81'); ell(68, 42, 24, 15, '#ff6b81'); g.globalAlpha = 1;
-  if (tr.freckles) { g.fillStyle = shade(skin, -0.35); for (const [x, y] of [[-78, 22], [-64, 30], [-84, 36], [-56, 18], [78, 22], [64, 30], [84, 36], [56, 18]]) { g.beginPath(); g.arc(x!, y!, 3.2, 0, Math.PI * 2); g.fill(); } }
+  g.strokeStyle = shade(skin, -0.3); lw(5); g.stroke();
+  // rosy cheeks
+  g.globalAlpha = 0.5; ell(-76, 50, 26, 13, '#ff6b81'); ell(76, 50, 26, 13, '#ff6b81'); g.globalAlpha = 1;
+  if (tr.freckles) { g.fillStyle = shade(skin, -0.38); for (const [x, y] of [[-84, 38], [-70, 44], [-90, 50], [84, 38], [70, 44], [90, 50]]) { g.beginPath(); g.arc(x!, y!, 3.2, 0, Math.PI * 2); g.fill(); } }
 
-  // ---- facial hair under the mouth ----
+  // ---- facial hair ----
   const fh = tr.facial_hair;
   if (fh === 'beard') {
     g.fillStyle = hair; g.beginPath();
-    g.moveTo(-FX + 2, -6); g.quadraticCurveTo(-FX + 8, 110, 0, FY + 26); g.quadraticCurveTo(FX - 8, 110, FX - 2, -6);
-    g.quadraticCurveTo(FX - 18, 60, 60, 68); g.quadraticCurveTo(0, 50, -60, 68); g.quadraticCurveTo(-FX + 18, 60, -FX + 2, -6); g.fill();
+    g.moveTo(-FX + 2, 0); g.quadraticCurveTo(-FX + 10, 110, 0, FY + 22); g.quadraticCurveTo(FX - 10, 110, FX - 2, 0);
+    g.quadraticCurveTo(FX - 16, 64, 50, 76); g.quadraticCurveTo(0, 60, -50, 76); g.quadraticCurveTo(-FX + 16, 64, -FX + 2, 0); g.fill();
   } else if (fh === 'stubble') {
     g.save(); facePath(g, tr.face_shape, FX, FY); g.clip();
-    g.globalAlpha = 0.28; g.fillStyle = hair; g.beginPath(); g.ellipse(0, 92, 112, 72, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    g.globalAlpha = 0.26; g.fillStyle = hair; g.beginPath(); g.ellipse(0, 100, 116, 66, 0, 0, Math.PI * 2); g.fill(); g.restore();
   } else if (fh === 'goatee') {
-    g.fillStyle = hair; g.beginPath(); g.moveTo(-30, 92); g.quadraticCurveTo(0, 150, 30, 92); g.quadraticCurveTo(0, 104, -30, 92); g.fill();
+    g.fillStyle = hair; g.beginPath(); g.moveTo(-22, 96); g.quadraticCurveTo(0, 140, 22, 96); g.quadraticCurveTo(0, 106, -22, 96); g.fill();
   }
 
-  // ---- mouth: a big smile that opens on the beat ----
-  const open = 10 + beat * 22;
-  g.fillStyle = '#5a1020'; g.beginPath();
-  g.moveTo(-40, 56); g.quadraticCurveTo(0, 64, 40, 56); g.quadraticCurveTo(34, 70 + open, 0, 72 + open); g.quadraticCurveTo(-34, 70 + open, -40, 56); g.fill();
-  g.save(); g.clip();
-  ell(0, 50, 40, 14, '#fff'); // teeth
-  ell(0, 82 + open, 22, 14, '#ff7a8a'); // tongue
-  g.restore();
-  // lips: fuller lips are drawn thicker, in their lipstick colour if they wear one
-  const lipW = tr.lips === 'full' ? 11 : tr.lips === 'thin' ? 4 : 7;
-  const lipC = LIP[tr.lip_colour ?? ''] ?? shade(skin, tr.lips === 'thin' ? -0.45 : -0.3);
-  g.strokeStyle = lipC; lw(lipW);
-  g.beginPath(); g.moveTo(-40, 56); g.quadraticCurveTo(-20, 50 - lipW * 0.4, 0, 56); g.quadraticCurveTo(20, 50 - lipW * 0.4, 40, 56); g.stroke();
-  g.beginPath(); g.moveTo(-40, 56); g.quadraticCurveTo(-34, 70 + open, 0, 72 + open); g.quadraticCurveTo(34, 70 + open, 40, 56); g.stroke();
+  // ---- mouth: small, opens wide on the beat ----
+  const open = 6 + beat * 16, mw = tr.lips === 'full' ? 20 : tr.lips === 'thin' ? 13 : 16, my = 70;
+  const mouth = () => { g.beginPath(); g.moveTo(-mw, my); g.quadraticCurveTo(0, my + 3, mw, my); g.quadraticCurveTo(mw - 2, my + 10 + open, 0, my + 12 + open); g.quadraticCurveTo(-mw + 2, my + 10 + open, -mw, my); };
+  mouth(); g.fillStyle = '#5a1020'; g.fill();
+  g.save(); mouth(); g.clip(); ell(0, my + 16 + open, mw * 0.6, 8, '#ff7a8a'); ell(0, my, mw, 5, '#fff'); g.restore();
+  const lipC = LIP[tr.lip_colour ?? ''];
+  if (lipC) { mouth(); g.strokeStyle = lipC; lw(tr.lips === 'full' ? 7 : tr.lips === 'thin' ? 3 : 5); g.stroke(); }
   if (fh === 'moustache' || fh === 'beard' || fh === 'goatee') {
-    g.fillStyle = hair; g.beginPath(); g.moveTo(0, 40);
-    g.bezierCurveTo(-24, 28, -54, 36, -56, 54); g.quadraticCurveTo(-30, 46, 0, 52); g.quadraticCurveTo(30, 46, 56, 54); g.bezierCurveTo(54, 36, 24, 28, 0, 40); g.fill();
+    g.fillStyle = hair; g.beginPath(); g.moveTo(0, 60);
+    g.bezierCurveTo(-16, 50, -38, 54, -40, 68); g.quadraticCurveTo(-20, 62, 0, 66); g.quadraticCurveTo(20, 62, 40, 68); g.bezierCurveTo(38, 54, 16, 50, 0, 60); g.fill();
   }
-  // nose
-  const nw = tr.nose === 'wide' ? 18 : tr.nose === 'medium' ? 12 : 8;
-  g.strokeStyle = shade(skin, -0.3); lw(5); g.beginPath(); g.moveTo(-nw, 24); g.quadraticCurveTo(0, 32 + nw * 0.25, nw, 24); g.stroke();
-  if (tr.nose === 'medium' || tr.nose === 'wide') { lw(4); for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * (nw + 2), 20, 6, Math.PI * (sx < 0 ? 0.6 : -0.6), Math.PI * (sx < 0 ? 1.4 : 0.4), sx > 0); g.stroke(); } }
+  // nose: a tiny button
+  const nw = tr.nose === 'wide' ? 7 : tr.nose === 'medium' ? 5.5 : 4;
+  ell(0, 44, nw, nw * 0.7, shade(skin, -0.28));
 
-  // ---- eyes (they blink every few seconds and glance with the dance) ----
+  // ---- big shiny eyes (they blink every few seconds and glance with the dance) ----
   const blinkPhase = (t + 0.7) % 3.1;
-  const lid = blinkPhase < 0.14 ? 0.12 : 1;
-  const look = Math.sin(t * 1.3) * 5;
+  const closed = blinkPhase < 0.14;
+  const look = Math.sin(t * 1.3) * 4;
+  const iris = EYES[tr.eye_colour] ?? EYES.brown!;
   for (const s of [-1, 1]) {
-    const x = s * 44, y = -6;
-    ell(x, y, 22, 27 * lid, '#fff');
-    if (lid > 0.5) {
-      ell(x + look, y + 3, 14, 15, EYES[tr.eye_colour] ?? EYES.brown!);
-      ell(x + look, y + 3, 7, 7.5, '#0b0b10');
-      ell(x + look + 5, y - 3, 4, 4, '#fff');
-    }
-    g.strokeStyle = '#1b1612'; lw(4); g.beginPath(); g.ellipse(x, y, 22, 27 * lid, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    const x = s * 50, y = 8;
+    if (closed) { g.strokeStyle = '#1b1612'; lw(6); g.beginPath(); g.arc(x, y + 10, 24, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); continue; }
+    ell(x, y, 30, 40, '#1b1612');
+    ell(x + look * 0.4, y + 4, 26, 34, iris);
+    ell(x + look * 0.4, y + 12, 18, 22, shade(iris, -0.45));
+    ell(x + look * 0.4, y + 12, 11, 14, '#0b0b10');
+    ell(x + 10, y - 10, 10, 12, '#fff'); ell(x - 9, y + 20, 5, 5, '#fff');
+    g.strokeStyle = '#1b1612'; lw(5); g.beginPath(); g.moveTo(x + s * 24, y - 30); g.lineTo(x + s * 36, y - 38); g.stroke(); // lashes
   }
   // brows bounce on the beat
   const browC = ['blonde', 'platinum', 'white', 'grey'].includes(tr.hair_colour) ? shade(hair, -0.45) : hairDark;
-  g.strokeStyle = browC; lw(tr.brows === 'thick' ? 14 : tr.brows === 'thin' ? 5 : 9);
-  for (const s of [-1, 1]) { const by = -50 - beat * 7; g.beginPath(); g.moveTo(s * 24, by + 4); g.quadraticCurveTo(s * 44, by - 8, s * 66, by + 2); g.stroke(); }
+  g.strokeStyle = browC; lw(tr.brows === 'thick' ? 10 : tr.brows === 'thin' ? 4 : 6);
+  for (const s of [-1, 1]) { const by = -46 - beat * 8; g.beginPath(); g.moveTo(s * 30, by + 2); g.quadraticCurveTo(s * 50, by - 6, s * 70, by); g.stroke(); }
 
   // ---- hair on top ----
   /** Fills the top of the head above a hairline. */
@@ -242,11 +235,11 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
     const sun = tr.glasses === 'sunglasses';
     g.strokeStyle = '#15151b'; lw(7);
     for (const s of [-1, 1]) {
-      g.beginPath(); g.roundRect(s * 44 - 34, -34, 68, 56, 22);
-      if (sun) { g.fillStyle = '#15151b'; g.fill(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(s * 44 - 18, -24, 10, 30); } else { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill(); }
+      g.beginPath(); g.roundRect(s * 50 - 40, -36, 80, 86, 28);
+      if (sun) { g.fillStyle = '#15151b'; g.fill(); g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(s * 50 + 8, -24, 10, 34); } else { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill(); }
       g.stroke();
     }
-    g.beginPath(); g.moveTo(-10, -10); g.quadraticCurveTo(0, -18, 10, -10); g.stroke();
-    g.beginPath(); g.moveTo(-78, -12); g.lineTo(-FX, -4); g.moveTo(78, -12); g.lineTo(FX, -4); g.stroke();
+    g.beginPath(); g.moveTo(-10, 0); g.quadraticCurveTo(0, -8, 10, 0); g.stroke();
+    g.beginPath(); g.moveTo(-90, -6); g.lineTo(-FX, 2); g.moveTo(90, -6); g.lineTo(FX, 2); g.stroke();
   }
 }
