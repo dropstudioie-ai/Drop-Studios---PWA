@@ -4,9 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useAsync } from '../lib/useAsync';
 import { fetchYearReview, MONTHS, recapArt, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
 import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
-import { photoUrl } from '../lib/avatar';
 import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
-import { supabase } from '../lib/supabase';
 import { ErrorNotice, PageSpinner, Spinner, useToast } from '../components/ui';
 
 const fmtDate = (iso: string) => new Intl.DateTimeFormat('en-IE', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
@@ -18,16 +16,10 @@ export default function YearReviewPage() {
   const asUser = isAdmin ? params.get('user') ?? undefined : undefined; // admins can preview anyone's
   const data = useAsync(() => fetchYearReview(asUser), [asUser]);
   const uid = asUser ?? session?.user.id;
-  // Their profile photo becomes the dancer's head in the video.
-  const photo = useAsync(async () => {
-    if (!uid) return null;
-    const { data: p } = await supabase.from('profiles').select('avatar_path').eq('id', uid).maybeSingle();
-    return photoUrl((p as { avatar_path?: string | null } | null)?.avatar_path);
-  }, [uid]);
-  // …drawn as a cartoon: Claude picks the features from the photo once, then they're saved.
+  // The dancer's head is a cartoon of them: Claude picks the features from their photo once, then they're saved.
+  // The photo itself is never put on the dancer; without a cartoon the head shows their initial.
   const cartoon = useAsync(() => (uid ? fetchCartoon(asUser) : Promise.resolve(null)), [uid]);
-  const ready = !photo.loading && !cartoon.loading;
-  const look = useMemo<Look>(() => (ready ? { photo: photo.data ?? null, cartoon: cartoon.data ?? null } : undefined), [ready, photo.data, cartoon.data]);
+  const look = useMemo<Look>(() => (cartoon.loading ? undefined : { photo: null, cartoon: cartoon.data ?? null }), [cartoon.loading, cartoon.data]);
   if (!reviewOpen() && !isAdmin) {
     return (
       <div className="container-page max-w-lg py-16 text-center">

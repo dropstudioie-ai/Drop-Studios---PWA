@@ -29,7 +29,8 @@ Deno.serve(async (req) => {
   if (!path) return json(req, { traits: null, reason: 'no_photo' });
 
   const { data: saved } = await db.from('cartoon_avatars').select('avatar_path, traits').eq('user_id', uid).maybeSingle();
-  if (saved && saved.avatar_path === path) return json(req, { traits: saved.traits });
+  // Faces saved before the face details (face shape, brows, lips…) are made again.
+  if (saved && saved.avatar_path === path && (!saved.traits || (saved.traits as { face_shape?: string }).face_shape)) return json(req, { traits: saved.traits });
 
   if (!Deno.env.get('ANTHROPIC_API_KEY')) return json(req, { error: 'not_configured' }, 503);
   const { data: file, error } = await db.storage.from('avatars').download(path);
@@ -52,7 +53,7 @@ async function describe(b64: string, mediaType: string): Promise<Traits | null> 
   const client = new Anthropic(ws ? { defaultHeaders: { 'anthropic-workspace-id': ws } } : {});
   const res = await client.beta.messages.create({
     model: MODEL,
-    max_tokens: 400,
+    max_tokens: 600,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },

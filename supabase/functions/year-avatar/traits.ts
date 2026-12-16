@@ -8,6 +8,12 @@ export const OPTIONS = {
   facial_hair: ['none', 'stubble', 'moustache', 'goatee', 'beard'],
   glasses: ['none', 'glasses', 'sunglasses'],
   eye_colour: ['dark_brown', 'brown', 'hazel', 'green', 'blue', 'grey'],
+  face_shape: ['round', 'oval', 'long', 'square', 'heart'],
+  fringe: ['none', 'straight', 'side_swept', 'curtain'],
+  brows: ['thin', 'medium', 'thick'],
+  nose: ['small', 'medium', 'wide'],
+  lips: ['thin', 'medium', 'full'],
+  lip_colour: ['natural', 'pink', 'red', 'berry'],
 } as const;
 
 type Opt<K extends keyof typeof OPTIONS> = (typeof OPTIONS)[K][number];
@@ -15,6 +21,8 @@ export interface Traits {
   skin: Opt<'skin'>; hair_colour: Opt<'hair_colour'>; hair_style: Opt<'hair_style'>;
   head_covering: Opt<'head_covering'>; covering_colour: Opt<'covering_colour'>;
   facial_hair: Opt<'facial_hair'>; glasses: Opt<'glasses'>; eye_colour: Opt<'eye_colour'>;
+  face_shape: Opt<'face_shape'>; fringe: Opt<'fringe'>; brows: Opt<'brows'>; nose: Opt<'nose'>;
+  lips: Opt<'lips'>; lip_colour: Opt<'lip_colour'>;
   earrings: boolean; freckles: boolean;
 }
 
@@ -22,18 +30,17 @@ const enumProp = (k: keyof typeof OPTIONS) => ({ type: 'string', enum: [...OPTIO
 export const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['face_found', 'skin', 'hair_colour', 'hair_style', 'head_covering', 'covering_colour', 'facial_hair', 'glasses', 'eye_colour', 'earrings', 'freckles'],
+  required: ['face_found', ...Object.keys(OPTIONS), 'earrings', 'freckles'],
   properties: {
     face_found: { type: 'boolean' },
-    skin: enumProp('skin'), hair_colour: enumProp('hair_colour'), hair_style: enumProp('hair_style'),
-    head_covering: enumProp('head_covering'), covering_colour: enumProp('covering_colour'),
-    facial_hair: enumProp('facial_hair'), glasses: enumProp('glasses'), eye_colour: enumProp('eye_colour'),
+    ...Object.fromEntries((Object.keys(OPTIONS) as (keyof typeof OPTIONS)[]).map((k) => [k, enumProp(k)])),
     earrings: { type: 'boolean' }, freckles: { type: 'boolean' },
   },
 };
 
-export const PROMPT = `This is a dance studio member's own profile photo. We draw a friendly cartoon character inspired by it for their year-in-review video.
-Pick the options that best match what is visible: skin tone, hair colour and style, anything on the head, facial hair, glasses, eye colour, earrings and freckles.
+export const PROMPT = `This is a dance studio member's own profile photo. We draw a friendly cartoon character of them for their year-in-review video, so they should recognise themselves in it.
+Pick the options that best match what is visible: skin tone, hair colour and style, a fringe (bangs), anything on the head, facial hair, glasses, eye colour, face shape, eyebrows, nose, lips and any lipstick colour, earrings and freckles.
+Choose what stands out most about their look, so the cartoon reads as them at a glance.
 Describe only what you can see. Do not guess age, gender or ethnicity, and do not identify the person.
 If a hat, cap or scarf hides the hair, set head_covering and its colour, and still pick the most likely hair_style from any hair that shows.
 Set face_found to false if there is no single clear human face (a group, a logo, a pet, a drawing), and fill the other fields with any valid option.`;

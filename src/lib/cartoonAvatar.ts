@@ -5,6 +5,8 @@ import { supabase } from './supabase';
 export interface CartoonTraits {
   skin: string; hair_colour: string; hair_style: string; head_covering: string; covering_colour: string;
   facial_hair: string; glasses: string; eye_colour: string; earrings: boolean; freckles: boolean;
+  // face details (faces made before these were added don't have them)
+  face_shape?: string; fringe?: string; brows?: string; nose?: string; lips?: string; lip_colour?: string;
 }
 
 /** The member's cartoon features, made from their photo the first time (null when there's no photo or no clear face). */
@@ -28,7 +30,21 @@ export function shade(hex: string, f: number) {
 
 export const skinColour = (t: CartoonTraits) => SKIN[t.skin] ?? SKIN.medium!;
 
-const FX = 118, FY = 132; // face half-width and half-height
+/** Face half-width and half-height for each face shape. */
+const FACE: Record<string, [number, number]> = { round: [126, 124], oval: [118, 132], long: [108, 144], square: [124, 128], heart: [122, 132] };
+const LIP: Record<string, string> = { pink: '#e2557f', red: '#c8102e', berry: '#8e2350' };
+
+/** Traces the outline of the face in its shape. */
+function facePath(g: CanvasRenderingContext2D, shape: string | undefined, FX: number, FY: number) {
+  g.beginPath();
+  if (shape === 'square') g.roundRect(-FX, -FY, FX * 2, FY * 2, [FX * 0.95, FX * 0.95, FX * 0.5, FX * 0.5]);
+  else if (shape === 'heart') {
+    const top = -FY * 0.1;
+    g.ellipse(0, top, FX, FY * 0.9, 0, 0, Math.PI, true);
+    g.bezierCurveTo(-FX, FY * 0.4, -FX * 0.5, FY, 0, FY);
+    g.bezierCurveTo(FX * 0.5, FY, FX, FY * 0.4, FX, top);
+  } else g.ellipse(0, 0, FX, FY, 0, 0, Math.PI * 2);
+}
 
 /**
  * Draws the head centred on (0, 0), about 300px wide (420px with an afro).
@@ -37,6 +53,7 @@ const FX = 118, FY = 132; // face half-width and half-height
  */
 export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, t: number, beat: number, sway: number, layer: 'back' | 'front' | 'all' = 'all') {
   const skin = skinColour(tr);
+  const [FX, FY] = FACE[tr.face_shape ?? 'oval'] ?? FACE.oval!;
   const hair = HAIR[tr.hair_colour] ?? HAIR.dark_brown!;
   const hairDark = shade(hair, -0.3);
   const covered = tr.head_covering !== 'none';
@@ -94,8 +111,8 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
     if (tr.earrings) { g.strokeStyle = '#ffd23f'; lw(6); g.beginPath(); g.arc(s * (FX + 4), 52, 11, 0, Math.PI * 2); g.stroke(); }
   }
   // ---- face ----
-  ell(0, 0, FX, FY, skin);
-  g.strokeStyle = shade(skin, -0.25); lw(5); g.beginPath(); g.ellipse(0, 0, FX, FY, 0, 0, Math.PI * 2); g.stroke();
+  facePath(g, tr.face_shape, FX, FY); g.fillStyle = skin; g.fill();
+  g.strokeStyle = shade(skin, -0.25); lw(5); g.stroke();
   // cheeks
   g.globalAlpha = 0.28; ell(-68, 42, 24, 15, '#ff6b81'); ell(68, 42, 24, 15, '#ff6b81'); g.globalAlpha = 1;
   if (tr.freckles) { g.fillStyle = shade(skin, -0.35); for (const [x, y] of [[-78, 22], [-64, 30], [-84, 36], [-56, 18], [78, 22], [64, 30], [84, 36], [56, 18]]) { g.beginPath(); g.arc(x!, y!, 3.2, 0, Math.PI * 2); g.fill(); } }
@@ -107,7 +124,7 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
     g.moveTo(-FX + 2, -6); g.quadraticCurveTo(-FX + 8, 110, 0, FY + 26); g.quadraticCurveTo(FX - 8, 110, FX - 2, -6);
     g.quadraticCurveTo(FX - 18, 60, 60, 68); g.quadraticCurveTo(0, 50, -60, 68); g.quadraticCurveTo(-FX + 18, 60, -FX + 2, -6); g.fill();
   } else if (fh === 'stubble') {
-    g.save(); g.beginPath(); g.ellipse(0, 0, FX, FY, 0, 0, Math.PI * 2); g.clip();
+    g.save(); facePath(g, tr.face_shape, FX, FY); g.clip();
     g.globalAlpha = 0.28; g.fillStyle = hair; g.beginPath(); g.ellipse(0, 92, 112, 72, 0, 0, Math.PI * 2); g.fill(); g.restore();
   } else if (fh === 'goatee') {
     g.fillStyle = hair; g.beginPath(); g.moveTo(-30, 92); g.quadraticCurveTo(0, 150, 30, 92); g.quadraticCurveTo(0, 104, -30, 92); g.fill();
@@ -121,13 +138,20 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
   ell(0, 50, 40, 14, '#fff'); // teeth
   ell(0, 82 + open, 22, 14, '#ff7a8a'); // tongue
   g.restore();
-  g.strokeStyle = shade(skin, -0.45); lw(4); g.beginPath(); g.moveTo(-40, 56); g.quadraticCurveTo(0, 64, 40, 56); g.stroke();
+  // lips: fuller lips are drawn thicker, in their lipstick colour if they wear one
+  const lipW = tr.lips === 'full' ? 11 : tr.lips === 'thin' ? 4 : 7;
+  const lipC = LIP[tr.lip_colour ?? ''] ?? shade(skin, tr.lips === 'thin' ? -0.45 : -0.3);
+  g.strokeStyle = lipC; lw(lipW);
+  g.beginPath(); g.moveTo(-40, 56); g.quadraticCurveTo(-20, 50 - lipW * 0.4, 0, 56); g.quadraticCurveTo(20, 50 - lipW * 0.4, 40, 56); g.stroke();
+  g.beginPath(); g.moveTo(-40, 56); g.quadraticCurveTo(-34, 70 + open, 0, 72 + open); g.quadraticCurveTo(34, 70 + open, 40, 56); g.stroke();
   if (fh === 'moustache' || fh === 'beard' || fh === 'goatee') {
     g.fillStyle = hair; g.beginPath(); g.moveTo(0, 40);
     g.bezierCurveTo(-24, 28, -54, 36, -56, 54); g.quadraticCurveTo(-30, 46, 0, 52); g.quadraticCurveTo(30, 46, 56, 54); g.bezierCurveTo(54, 36, 24, 28, 0, 40); g.fill();
   }
   // nose
-  g.strokeStyle = shade(skin, -0.3); lw(5); g.beginPath(); g.moveTo(-8, 24); g.quadraticCurveTo(0, 32, 8, 24); g.stroke();
+  const nw = tr.nose === 'wide' ? 18 : tr.nose === 'medium' ? 12 : 8;
+  g.strokeStyle = shade(skin, -0.3); lw(5); g.beginPath(); g.moveTo(-nw, 24); g.quadraticCurveTo(0, 32 + nw * 0.25, nw, 24); g.stroke();
+  if (tr.nose === 'medium' || tr.nose === 'wide') { lw(4); for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * (nw + 2), 20, 6, Math.PI * (sx < 0 ? 0.6 : -0.6), Math.PI * (sx < 0 ? 1.4 : 0.4), sx > 0); g.stroke(); } }
 
   // ---- eyes (they blink every few seconds and glance with the dance) ----
   const blinkPhase = (t + 0.7) % 3.1;
@@ -145,7 +169,7 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
   }
   // brows bounce on the beat
   const browC = ['blonde', 'platinum', 'white', 'grey'].includes(tr.hair_colour) ? shade(hair, -0.45) : hairDark;
-  g.strokeStyle = browC; lw(9);
+  g.strokeStyle = browC; lw(tr.brows === 'thick' ? 14 : tr.brows === 'thin' ? 5 : 9);
   for (const s of [-1, 1]) { const by = -50 - beat * 7; g.beginPath(); g.moveTo(s * 24, by + 4); g.quadraticCurveTo(s * 44, by - 8, s * 66, by + 2); g.stroke(); }
 
   // ---- hair on top ----
@@ -191,6 +215,26 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
     cap(-58, 30, 20, cover);
     ell(30, -150, 36, 26, shade(cover, -0.12)); ell(-6, -156, 30, 22, cover);
     g.strokeStyle = shade(cover, -0.22); lw(4); g.beginPath(); g.moveTo(-FX, -30); g.quadraticCurveTo(0, -80, FX, -30); g.stroke();
+  }
+
+  // ---- fringe over the forehead ----
+  const fr = tr.fringe ?? 'none';
+  if (!covered && fr !== 'none' && style !== 'bald' && style !== 'buzz') {
+    g.save(); g.beginPath(); g.ellipse(0, -6, FX + 14, FY + 14, 0, 0, Math.PI * 2); g.clip(); g.fillStyle = hair;
+    g.beginPath();
+    if (fr === 'straight') { // blunt bangs down to the brows
+      g.moveTo(-FX - 14, -170); g.lineTo(FX + 14, -170); g.lineTo(FX + 14, -40);
+      for (let i = 8; i >= 0; i--) { const x = -FX + (2 * FX * i) / 8; g.lineTo(x, -60 - (i % 2) * 7); }
+      g.lineTo(-FX - 14, -40);
+    } else if (fr === 'side_swept') { // a sweep from a side parting across the forehead
+      g.moveTo(-FX - 14, -170); g.lineTo(FX + 14, -170); g.lineTo(FX + 14, 0);
+      g.bezierCurveTo(FX - 10, -60, 30, -66, -20, -66); g.quadraticCurveTo(-70, -66, -FX - 14, -40);
+    } else { // curtain: parted in the middle, framing the face
+      g.moveTo(-FX - 14, -170); g.lineTo(FX + 14, -170); g.lineTo(FX + 14, 20);
+      g.bezierCurveTo(FX - 30, -40, 40, -60, 4, -118); g.lineTo(-4, -118); g.bezierCurveTo(-40, -60, -FX + 30, -40, -FX - 14, 20);
+    }
+    g.closePath(); g.fill();
+    g.strokeStyle = hairDark; lw(3); g.stroke(); g.restore();
   }
 
   // ---- glasses ----
