@@ -249,9 +249,9 @@ export function restartSubscriptionRequest(p: { subscriptionId: string; nextBill
 }
 
 /** Body for POST /v2/refunds. */
-export function refundRequest(p: { paymentId: string; squarePaymentId: string; amountCents: number; currency: string; reason: string }) {
+export function refundRequest(p: { paymentId: string; squarePaymentId: string; amountCents: number; currency: string; reason: string; idempotencyKey?: string }) {
   return {
-    idempotency_key: `drop-refund-${p.paymentId}`,
+    idempotency_key: p.idempotencyKey ?? `drop-refund-${p.paymentId}`,
     payment_id: p.squarePaymentId,
     amount_money: { amount: p.amountCents, currency: p.currency.toUpperCase() },
     reason: p.reason.slice(0, 192),

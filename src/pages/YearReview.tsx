@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useAsync } from '../lib/useAsync';
 import { fetchYearReview, MONTHS, recapArt, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
-import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_SECONDS, VIDEO_W, type VideoAssets } from '../lib/yearReviewVideo';
+import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
 import { photoUrl } from '../lib/avatar';
 import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
 import { supabase } from '../lib/supabase';
@@ -157,6 +157,32 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
       <p className="mt-6 text-sm text-white/70">Together, {r.studio_dancers} dancers took {r.studio_classes.toLocaleString('en-IE')} classes at Drop this year.</p>
     </div>,
   );
+  if (r.gift && (r.gift.cashback_percent || r.gift.friend_pass)) {
+    const gf = r.gift;
+    s.push(
+      <div key="gift">
+        <Kicker>A gift for you 🎁</Kicker>
+        <p className="mt-3 text-lg text-white/80">Thank you for dancing with Drop in {r.year}.</p>
+        {gf.top_rank && (
+          <div className="mt-5 rounded-3xl bg-white/10 p-5">
+            <p className="text-sm font-bold uppercase tracking-wide text-accent-400">🏆 Top 10 dancer · #{gf.top_rank}</p>
+            <p className="mt-1 text-3xl font-black">1 free class + a friend free</p>
+            <p className="mt-1 text-white/80">Your “Top 10 gift” pass arrives on 1 January. Book any January class with it and add your friend’s name.</p>
+          </div>
+        )}
+        {gf.cashback_percent && (
+          <div className="mt-4 rounded-3xl bg-white/10 p-5">
+            <p className="text-5xl font-black text-accent-500">{gf.cashback_percent}% back</p>
+            <p className="mt-1 text-xl font-black">on your next membership</p>
+            <p className="mt-1 text-white/80">
+              {gf.cashback_status === 'sent' ? 'Done! We’ve refunded it to your card.'
+                : 'Pay for your next membership by 31 January (or your monthly payment goes through) and we refund 10% to your card automatically.'}
+            </p>
+          </div>
+        )}
+      </div>,
+    );
+  }
   s.push(<ShareSlide key="share" r={r} look={look} />);
   return s;
 }
@@ -172,7 +198,7 @@ function YearVideo({ r, assets }: { r: YearReview; assets: VideoAssets }) {
     const g = ref.current?.getContext('2d'); if (!g) return;
     const tl = makeTimeline(r);
     const start = performance.now(); let raf = 0;
-    const tick = () => { drawFrame(g, ((performance.now() - start) / 1000) % VIDEO_SECONDS, r, assets, tl); raf = requestAnimationFrame(tick); };
+    const tick = () => { drawFrame(g, ((performance.now() - start) / 1000) % videoSeconds(r), r, assets, tl); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [r, assets]);

@@ -14,6 +14,19 @@ export interface YearReview {
   busiest_month: { month: number; classes: number } | null;
   favourite_day: string | null;
   longest_streak_weeks: number;
+  /** The Drop Recap gift revealed at the end of the video (null: none). */
+  gift?: RecapGift | null;
+}
+
+/** 10% back on the next membership payment (active members on 20 Dec), and/or a free January class + friend (top 10). */
+export interface RecapGift {
+  cashback_percent: number | null;
+  cashback_status: 'pending' | 'sent' | 'failed' | null;
+  cashback_cents: number | null;
+  top_rank: number | null;
+  friend_pass: boolean;
+  until: string;
+  preview: boolean;
 }
 
 /** Year-in-review screens go live on this day (admins can preview before). */
@@ -27,10 +40,16 @@ export const reviewOpen = (now = new Date()) => {
 };
 
 export async function fetchYearReview(userId?: string): Promise<YearReview> {
-  const { data, error } = await supabase.rpc('my_year_review', { p_year: REVIEW_YEAR, ...(userId ? { p_user_id: userId } : {}) });
+  const args = userId ? { p_user_id: userId } : {};
+  const [{ data, error }, gift] = await Promise.all([
+    supabase.rpc('my_year_review', { p_year: REVIEW_YEAR, ...args }),
+    supabase.rpc('my_recap_gift', args).then((x) => (x.error ? null : (x.data as RecapGift | null)), () => null),
+  ]);
   if (error) throw new Error(error.message);
-  return data as YearReview;
+  return { ...(data as YearReview), gift: hasGift(gift) ? gift : null };
 }
+
+export const hasGift = (g: RecapGift | null | undefined): g is RecapGift => Boolean(g && (g.cashback_percent || g.friend_pass));
 
 const ART = new Set(['choreography', 'commercial', 'fitdance', 'heels', 'hip-hop', 'jazz-funk', 'reggaeton']);
 /** Drop's class artwork (1080×1350) for a style, or a studio photo (1125×2000) when a style has none. */

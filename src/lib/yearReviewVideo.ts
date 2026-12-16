@@ -1,10 +1,13 @@
 // "Your Drop 2026" in motion: a cartoon dancer with the member's own photo as the head,
 // dancing to a 120 bpm beat while their achievements pop in. Drawn on a 1080×1920 canvas,
 // so the same frames play in the app and can be recorded as a video to share.
-import type { YearReview } from './yearReview';
+import { hasGift, type RecapGift, type YearReview } from './yearReview';
 import { drawCartoonHead, shade, skinColour, type CartoonTraits } from './cartoonAvatar';
 
 export const VIDEO_W = 1080, VIDEO_H = 1920, VIDEO_SECONDS = 12;
+const GIFT_AT = 11.6, GIFT_SECONDS = 4.6;
+/** 12 s, plus the gift reveal at the end for members who have one. */
+export const videoSeconds = (r: YearReview) => (hasGift(r.gift) ? GIFT_AT + GIFT_SECONDS : VIDEO_SECONDS);
 const BEAT = 0.5; // 120 bpm
 const ORANGE = '#ff7a00', BLUE = '#1f43e6', INK = '#0b1020', YELLOW = '#ffd23f';
 const HEAD = '"Archivo Variable", Archivo, "Inter Variable", sans-serif', BODY = '"Inter Variable", Inter, sans-serif';
@@ -259,11 +262,79 @@ export function drawFrame(g: CanvasRenderingContext2D, t: number, r: YearReview,
   g.textBaseline = 'alphabetic';
   drawConfetti(g, t, tl.bursts);
 
+  if (hasGift(r.gift) && t > GIFT_AT - 0.3) drawGift(g, t - GIFT_AT, r.gift);
+
   // fade out at the very end so the loop restarts smoothly
-  if (t > VIDEO_SECONDS - 0.4) { g.fillStyle = `rgba(11,16,32,${clamp01((t - (VIDEO_SECONDS - 0.4)) / 0.4)})`; g.fillRect(0, 0, VIDEO_W, VIDEO_H); }
+  const end = videoSeconds(r);
+  if (t > end - 0.4) { g.fillStyle = `rgba(11,16,32,${clamp01((t - (end - 0.4)) / 0.4)})`; g.fillRect(0, 0, VIDEO_W, VIDEO_H); }
 }
 
-/** Records the animation in real time (12 s) as a video the phone can share: MP4 where the browser can, else WebM. */
+const GIFT_BURST: Burst[] = [{ t: 1.5, x: 540, y: 1200, n: 170, power: 1500 }, { t: 1.75, x: 540, y: 700, n: 60, power: 800 }];
+
+/** The end: a gift box drops in, shakes on the beat, bursts open and shows their gift. tg = seconds since the gift started. */
+function drawGift(g: CanvasRenderingContext2D, tg: number, gift: RecapGift) {
+  // dim the dance floor
+  g.fillStyle = `rgba(7,10,24,${0.9 * clamp01((tg + 0.3) / 0.6)})`; g.fillRect(0, 0, VIDEO_W, VIDEO_H);
+  // the box
+  const drop = (1 - easeOutBack(clamp01(tg / 0.7))) * 1500;
+  const shake = tg > 0.75 && tg < 1.5 ? Math.sin(tg * 42) * 0.07 * Math.exp(-((tg / BEAT) % 1) * 3) : 0;
+  const bx = 540, by = 1330 - drop;
+  g.save(); g.translate(bx, by); g.rotate(shake);
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(0, 250, 230, 30, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = ORANGE; g.beginPath(); g.roundRect(-200, -60, 400, 300, 22); g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(-200, -60, 400, 40);
+  g.fillStyle = BLUE; g.fillRect(-36, -60, 72, 300);
+  // the lid flies off at 1.5 s
+  const open = clamp01((tg - 1.5) / 0.7);
+  g.save(); g.translate(open * 160, -60 - open * 620); g.rotate(open * 0.9); g.globalAlpha = 1 - open;
+  g.fillStyle = ORANGE; g.beginPath(); g.roundRect(-225, -70, 450, 80, 18); g.fill();
+  g.fillStyle = BLUE; g.fillRect(-36, -70, 72, 80);
+  g.fillStyle = BLUE; // bow
+  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 62, -100, 66, 38, sd * -0.5, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#1636b8'; g.beginPath(); g.arc(0, -96, 26, 0, Math.PI * 2); g.fill();
+  g.restore();
+  g.restore();
+  // light rays from the open box
+  if (open > 0) {
+    g.save(); g.translate(bx, by - 60); g.globalAlpha = 0.5 * open;
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + (i - 5.5) * 0.16 + Math.sin(tg * 2 + i) * 0.02;
+      const gr = g.createLinearGradient(0, 0, Math.cos(a) * 900, Math.sin(a) * 900);
+      gr.addColorStop(0, 'rgba(255,210,63,0.55)'); gr.addColorStop(1, 'rgba(255,210,63,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a - 0.05) * 900, Math.sin(a - 0.05) * 900); g.lineTo(Math.cos(a + 0.05) * 900, Math.sin(a + 0.05) * 900); g.fill();
+    }
+    g.restore();
+  }
+  drawConfetti(g, tg, GIFT_BURST);
+
+  // the card with their gift
+  const k = pop(tg, 1.65);
+  if (k <= 0) return;
+  type Line = { text: string; font: string; color: string; gap: number };
+  const lines: Line[] = [{ text: 'A GIFT FOR YOU', font: `900 64px ${HEAD}`, color: YELLOW, gap: 0 }];
+  if (gift.top_rank) {
+    lines.push({ text: `TOP 10 DANCER · #${gift.top_rank}`, font: `900 56px ${HEAD}`, color: '#ffffff', gap: 100 });
+    lines.push({ text: '1 free class + a friend', font: `900 76px ${HEAD}`, color: ORANGE, gap: 105 });
+    lines.push({ text: 'free in January', font: `800 50px ${BODY}`, color: '#ffffff', gap: 72 });
+  }
+  if (gift.cashback_percent) {
+    lines.push({ text: `${gift.cashback_percent}% BACK`, font: `900 150px ${HEAD}`, color: ORANGE, gap: gift.top_rank ? 180 : 170 });
+    lines.push({ text: 'on your next membership', font: `800 52px ${BODY}`, color: '#ffffff', gap: 80 });
+    lines.push({ text: 'paid by 31 January', font: `600 44px ${BODY}`, color: '#c7cbe0', gap: 64 });
+  }
+  const H = lines.reduce((h, l) => h + l.gap, 0) + 150, W = 940;
+  const cy = 790 - H / 2;
+  g.save(); g.translate(540, cy + H / 2); g.rotate(-0.025 + Math.sin(tg * 3) * 0.008); g.scale(k, k);
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.roundRect(-W / 2 + 10, -H / 2 + 16, W, H, 44); g.fill();
+  g.fillStyle = '#121a3d'; g.beginPath(); g.roundRect(-W / 2, -H / 2, W, H, 44); g.fill();
+  g.strokeStyle = ORANGE; g.lineWidth = 8; g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  let y = -H / 2 + 112;
+  for (const l of lines) { y += l.gap; g.font = l.font; fitFont(g, l.text, W - 80, parseInt(l.font.split(' ')[1]!, 10), parseInt(l.font, 10), l.font.includes(HEAD) ? HEAD : BODY); g.fillStyle = l.color; g.fillText(l.text, 0, y); }
+  g.restore();
+}
+
+/** Records the animation in real time (12 s, more with a gift) as a video the phone can share: MP4 where the browser can, else WebM. */
 export async function recordYearVideo(r: YearReview, a: VideoAssets, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: string }> {
   const c = document.createElement('canvas'); c.width = VIDEO_W; c.height = VIDEO_H;
   const g = c.getContext('2d')!;
@@ -279,12 +350,13 @@ export async function recordYearVideo(r: YearReview, a: VideoAssets, onProgress?
   const done = new Promise<void>((res) => { rec.onstop = () => res(); });
   rec.start(250);
   const start = performance.now();
+  const secs = videoSeconds(r);
   await new Promise<void>((res) => {
     const tick = () => {
       const t = (performance.now() - start) / 1000;
-      drawFrame(g, Math.min(t, VIDEO_SECONDS), r, a, tl);
-      onProgress?.(Math.min(1, t / VIDEO_SECONDS));
-      if (t < VIDEO_SECONDS) requestAnimationFrame(tick); else res();
+      drawFrame(g, Math.min(t, secs), r, a, tl);
+      onProgress?.(Math.min(1, t / secs));
+      if (t < secs) requestAnimationFrame(tick); else res();
     };
     requestAnimationFrame(tick);
   });
