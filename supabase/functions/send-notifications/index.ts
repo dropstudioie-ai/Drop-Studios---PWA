@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     const errors: string[] = [];
     let delivered = false;
 
-    if (emailOn && n.email) {
+    if (emailOn && n.email && !msg.pushOnly) {
       // Studio hire: the invoice goes with the confirmation as a PDF (the email still goes out if the PDF can't be made).
       const attachments = await invoiceAttachment(n).catch((e) => { console.error('invoice pdf', e); return null; });
       const res = await fetch('https://api.resend.com/emails', {

@@ -14,6 +14,8 @@ export interface Message {
   subject: string;
   text: string;
   url: string;
+  /** Phone notification only, never emailed. */
+  pushOnly?: boolean;
 }
 
 const TZ = 'Europe/Dublin';
@@ -433,6 +435,13 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         url: `/gift/redeem?code=${encodeURIComponent(String(p.code))}`,
       };
     }
+    case 'recap_top10':
+      return {
+        subject: `👑 You're #${p.rank} in Drop's top 10 of ${p.year}!`,
+        text: `${hi}\n\nYou're one of Drop's top 10 dancers of ${p.year}. Open your year to see your collectible figure and your gift 🎁`,
+        url: '/2026',
+        pushOnly: true,
+      };
     case 'gift_card_bonus':
       return {
         subject: '🎁 Black Friday: your free Intro gift is ready to give',
