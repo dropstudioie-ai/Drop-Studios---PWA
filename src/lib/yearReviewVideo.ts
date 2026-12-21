@@ -5,15 +5,22 @@ import { hasGift, type RecapGift, type YearReview } from './yearReview';
 import { drawCartoonHead, shade, skinColour, type CartoonTraits } from './cartoonAvatar';
 
 export const VIDEO_W = 1080, VIDEO_H = 1920, VIDEO_SECONDS = 12;
-const GIFT_AT = 11.6, GIFT_SECONDS = 4.6;
-/** 12 s, plus the gift reveal at the end for members who have one. */
-export const videoSeconds = (r: YearReview) => (hasGift(r.gift) ? GIFT_AT + GIFT_SECONDS : VIDEO_SECONDS);
+const SCENE_AT = 11.6, FIGURE_SECONDS = 4.8, GIFT_SECONDS = 4.6;
+const topRank = (r: YearReview) => r.gift?.top_rank ?? null;
+/** The top 10's collectible-figure reveal comes first, then the gift. */
+const giftAt = (r: YearReview) => SCENE_AT + (topRank(r) ? FIGURE_SECONDS : 0);
+/** 12 s, plus the top-10 reveal and the gift at the end for members who have them. */
+export const videoSeconds = (r: YearReview) => (hasGift(r.gift) ? giftAt(r) + GIFT_SECONDS : topRank(r) ? SCENE_AT + FIGURE_SECONDS : VIDEO_SECONDS);
 const BEAT = 0.5; // 120 bpm
-const ORANGE = '#ff7a00', BLUE = '#1f43e6', INK = '#0b1020', YELLOW = '#ffd23f';
+const ORANGE = '#ff7a00', BLUE = '#1f43e6', INK = '#0b1020', YELLOW = '#ffd23f', GOLD = '#ffc83d';
 const HEAD = '"Archivo Variable", Archivo, "Inter Variable", sans-serif', BODY = '"Inter Variable", Inter, sans-serif';
 
 /** cartoon: features drawn as a cartoon head (made from their photo); else the photo itself, else their initial. */
-export interface VideoAssets { cartoon: CartoonTraits | null; head: HTMLImageElement | null; initial: string; logo: HTMLImageElement | null }
+export interface VideoAssets {
+  cartoon: CartoonTraits | null; head: HTMLImageElement | null; initial: string; logo: HTMLImageElement | null;
+  /** Top 10: their boxed collectible figure, edges faded into the dark (null without one: a gold rank card is shown). */
+  figure: HTMLCanvasElement | null;
+}
 
 const loadImg = async (src: string | null | undefined) => {
   if (!src) return null;
@@ -22,11 +29,27 @@ const loadImg = async (src: string | null | undefined) => {
   return img.naturalWidth ? img : null;
 };
 
-export async function loadVideoAssets(photo: string | null, name: string, cartoon: CartoonTraits | null = null): Promise<VideoAssets> {
+export async function loadVideoAssets(photo: string | null, name: string, cartoon: CartoonTraits | null = null, figureUrl: string | null = null): Promise<VideoAssets> {
   await Promise.all([`900 200px ${HEAD}`, `800 44px ${BODY}`, `900 60px ${HEAD}`].map((f) => document.fonts.load(f).catch(() => null)));
   await document.fonts.ready;
-  const [head, logo] = await Promise.all([cartoon ? null : loadImg(photo), loadImg('/brand/drop-logo-white.svg')]);
-  return { cartoon, head, logo, initial: (name.trim()[0] ?? '?').toUpperCase() };
+  const [head, logo, fig] = await Promise.all([cartoon ? null : loadImg(photo), loadImg('/brand/drop-logo-white.svg'), loadImg(figureUrl)]);
+  return { cartoon, head, logo, figure: fig ? feather(fig) : null, initial: (name.trim()[0] ?? '?').toUpperCase() };
+}
+
+/** The figure photo with its edges faded out, so its own dark backdrop melts into the stage. Same pixel size as the image. */
+function feather(img: HTMLImageElement): HTMLCanvasElement {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'destination-in';
+  const edge = (x0: number, y0: number, x1: number, y1: number) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.09, 'rgba(0,0,0,1)'); gr.addColorStop(0.91, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  };
+  edge(0, 0, w, 0); edge(0, 0, 0, h);
+  return c;
 }
 
 // ---------- the dancer ----------
@@ -65,7 +88,7 @@ function poseAt(t: number): Pose {
   return p;
 }
 
-function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
+export function drawDancer(g: CanvasRenderingContext2D, t: number, a: VideoAssets) {
   const p = poseAt(t);
   const enter = t < 1.1 ? (1 - easeOutBack(clamp01(t / 1.1))) * 900 : 0;
   const pulse = Math.exp(-((t / BEAT) % 1) * 7); // a little squash on every beat
@@ -199,7 +222,8 @@ function fitFont(g: CanvasRenderingContext2D, text: string, max: number, size: n
 
 function stickersFor(r: YearReview): Sticker[] {
   const items: [string, string, string][] = [];
-  if (r.top_percent && r.top_percent <= 50) items.push([`TOP ${r.top_percent}% OF DROP DANCERS`, YELLOW, INK]);
+  if (topRank(r)) items.push([`TOP 10 DANCER · #${topRank(r)}`, GOLD, INK]);
+  else if (r.top_percent && r.top_percent <= 50) items.push([`TOP ${r.top_percent}% OF DROP DANCERS`, YELLOW, INK]);
   if (r.styles.length > 1) items.push([`${r.styles.length} STYLES TRIED`, '#ffffff', INK]);
   if (r.styles[0]) items.push([`FAVE STYLE: ${r.styles[0].style.toUpperCase()}`, ORANGE, INK]);
   if (r.instructor) items.push([`FAVE INSTRUCTOR: ${r.instructor.name.split(' ')[0]!.toUpperCase()}`, BLUE, '#ffffff']);
@@ -262,11 +286,72 @@ export function drawFrame(g: CanvasRenderingContext2D, t: number, r: YearReview,
   g.textBaseline = 'alphabetic';
   drawConfetti(g, t, tl.bursts);
 
-  if (hasGift(r.gift) && t > GIFT_AT - 0.3) drawGift(g, t - GIFT_AT, r.gift);
+  const rank = topRank(r);
+  if (rank && t > SCENE_AT - 0.3 && !(hasGift(r.gift) && t > giftAt(r) + 0.4)) drawFigureReveal(g, t - SCENE_AT, rank, a, r.first_name);
+  if (hasGift(r.gift) && t > giftAt(r) - 0.3) drawGift(g, t - giftAt(r), r.gift);
 
   // fade out at the very end so the loop restarts smoothly
   const end = videoSeconds(r);
   if (t > end - 0.4) { g.fillStyle = `rgba(11,16,32,${clamp01((t - (end - 0.4)) / 0.4)})`; g.fillRect(0, 0, VIDEO_W, VIDEO_H); }
+}
+
+const FIG_BURST: Burst[] = [{ t: 0.9, x: 540, y: 1100, n: 160, power: 1500 }, { t: 1.2, x: 540, y: 520, n: 60, power: 900 }];
+
+/** Top 10: their collectible figure rises out of the dark in its box, gold rays switch on, confetti, then their rank. tf = seconds since it started. */
+function drawFigureReveal(g: CanvasRenderingContext2D, tf: number, rank: number, a: VideoAssets, name: string) {
+  g.fillStyle = `rgba(8,7,5,${clamp01((tf + 0.3) / 0.5)})`; g.fillRect(0, 0, VIDEO_W, VIDEO_H);
+  const cx = 540, cy = 1130;
+  // gold light and slowly turning rays behind the box
+  const on = clamp01((tf - 0.7) / 0.5);
+  if (on > 0) {
+    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, 760); glow.addColorStop(0, `rgba(255,200,61,${0.42 * on})`); glow.addColorStop(1, 'rgba(255,200,61,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, VIDEO_W, VIDEO_H);
+    g.save(); g.translate(cx, cy); g.rotate(tf * 0.25); g.globalAlpha = 0.5 * on;
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2;
+      const gr = g.createLinearGradient(0, 0, Math.cos(ang) * 1100, Math.sin(ang) * 1100); gr.addColorStop(0, 'rgba(255,214,102,0.6)'); gr.addColorStop(1, 'rgba(255,214,102,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1100, ang - 0.06, ang + 0.06); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+  // the box: rises with a bounce, sways a little, then a slow push-in (never drawn above its own pixel size)
+  const rise = (1 - easeOutBack(clamp01(tf / 0.9))) * 1300;
+  const sway = tf > 0.9 ? Math.sin((tf - 0.9) * 2.2) * 0.012 : 0;
+  if (a.figure) {
+    const fw = a.figure.width, fh = a.figure.height;
+    const fit = Math.min(1, 980 / fw, 1240 / fh);
+    const sc = Math.min(1, fit * (1 + 0.06 * clamp01((tf - 1) / 3.8)));
+    const w = fw * sc, h = fh * sc;
+    g.save(); g.translate(cx, cy + rise); g.rotate(sway);
+    g.drawImage(a.figure, -w / 2, -h / 2, w, h);
+    // a shine passing across the box window
+    const sh = (tf - 1.4) / 0.9;
+    if (sh > 0 && sh < 1) {
+      g.save(); g.beginPath(); g.rect(-w / 2, -h / 2, w, h); g.clip(); g.rotate(0.35);
+      const x = -w + sh * w * 2; const gr = g.createLinearGradient(x - 90, 0, x + 90, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(x - 90, -h, 180, h * 2); g.restore();
+    }
+    g.restore();
+  } else { // no figure yet: a gold medal with their rank
+    g.save(); g.translate(cx, cy + rise); g.rotate(sway);
+    const ring = g.createLinearGradient(-300, -300, 300, 300); ring.addColorStop(0, '#fff1b8'); ring.addColorStop(0.5, GOLD); ring.addColorStop(1, '#c98a12');
+    g.fillStyle = ring; g.beginPath(); g.arc(0, 0, 300, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#15151b'; g.beginPath(); g.arc(0, 0, 250, 0, Math.PI * 2); g.fill();
+    g.fillStyle = GOLD; g.textAlign = 'center'; g.font = `900 220px ${HEAD}`; g.fillText(`#${rank}`, 0, 70);
+    g.font = `900 44px ${HEAD}`; g.fillText('TOP 10 · 2026', 0, 170);
+    g.restore();
+  }
+  drawConfetti(g, tf, FIG_BURST);
+  // the title
+  const k = pop(tf, 1.1);
+  if (k > 0) {
+    g.save(); g.translate(540, 250); g.scale(k, k); g.textAlign = 'center';
+    g.fillStyle = GOLD; g.font = `900 64px ${HEAD}`; g.fillText('DROP 2026 TOP 10', 0, 0);
+    g.fillStyle = '#fff'; g.font = `900 150px ${HEAD}`; g.fillText(`#${rank}`, 0, 160);
+    if (name) { g.font = `800 50px ${BODY}`; g.fillStyle = '#f3e7c4'; fitFont(g, name, 900, 50, 800, BODY); g.fillText(name, 0, 235); }
+    g.restore();
+  }
 }
 
 const GIFT_BURST: Burst[] = [{ t: 1.5, x: 540, y: 1200, n: 170, power: 1500 }, { t: 1.75, x: 540, y: 700, n: 60, power: 800 }];

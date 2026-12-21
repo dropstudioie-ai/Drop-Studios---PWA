@@ -200,3 +200,29 @@
 @keyframes xmas-shake {
   0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-10px) rotate(-1.5deg); } 75% { transform: translateX(10px) rotate(1.5deg); }
 }
+
+/* Your Drop year: each story screen's lines pop in one after another; the progress bar fills while it plays. */
+@media (prefers-reduced-motion: no-preference) {
+  .recap-in > * { animation: recap-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .recap-in > *:nth-child(2) { animation-delay: 0.15s; }
+  .recap-in > *:nth-child(3) { animation-delay: 0.3s; }
+  .recap-in > *:nth-child(4) { animation-delay: 0.45s; }
+  .recap-in > *:nth-child(5) { animation-delay: 0.6s; }
+  .recap-in > *:nth-child(n+6) { animation-delay: 0.75s; }
+  .recap-glow { animation: recap-glow 2s ease-in-out infinite; }
+}
+.recap-bar { animation: recap-bar linear both; }
+@keyframes recap-in { from { opacity: 0; transform: translateY(28px) scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes recap-bar { from { width: 0; } to { width: 100%; } }
+@keyframes recap-glow { 50% { text-shadow: 0 0 24px rgba(255, 200, 61, 0.9); } }
+/* Top 10: their collectible figure rises onto a gold stage with turning rays and a shine across the box. */
+.recap-rays { background: radial-gradient(circle, rgba(255, 200, 61, 0.45) 0%, rgba(255, 200, 61, 0) 60%), repeating-conic-gradient(from 0deg, rgba(255, 214, 102, 0.28) 0deg 6deg, transparent 6deg 20deg); border-radius: 50%; -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 70%); mask-image: radial-gradient(circle, #000 25%, transparent 70%); }
+.recap-figure { -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent); mask-composite: intersect; }
+@media (prefers-reduced-motion: no-preference) {
+  .recap-rays { animation: recap-spin 24s linear infinite, recap-fade 0.8s 0.6s ease-out both; }
+  .recap-figure { animation: recap-rise 1s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both, recap-sway 4s ease-in-out 1.2s infinite; }
+}
+@keyframes recap-spin { to { transform: rotate(360deg); } }
+@keyframes recap-fade { from { opacity: 0; } }
+@keyframes recap-rise { from { opacity: 0; transform: translateY(60%) scale(0.9); } }
+@keyframes recap-sway { 50% { transform: rotate(0.8deg) translateY(-6px); } }
