@@ -3,8 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useAsync } from '../lib/useAsync';
 import { fetchYearReview, MONTHS, recapArt, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
-import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
+import { drawDancer, drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
 import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
+import { fetchFigure } from '../lib/recapFigure';
 import { ErrorNotice, PageSpinner, Spinner, useToast } from '../components/ui';
 
 const fmtDate = (iso: string) => new Intl.DateTimeFormat('en-IE', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
@@ -19,7 +20,10 @@ export default function YearReviewPage() {
   // The dancer's head is a cartoon of them: Claude picks the features from their photo once, then they're saved.
   // The photo itself is never put on the dancer; without a cartoon the head shows their initial.
   const cartoon = useAsync(() => (uid ? fetchCartoon(asUser) : Promise.resolve(null)), [uid]);
-  const look = useMemo<Look>(() => (cartoon.loading ? undefined : { photo: null, cartoon: cartoon.data ?? null }), [cartoon.loading, cartoon.data]);
+  // The top 10 also have a collectible figure of themselves (private to them).
+  const figure = useAsync(() => (data.data?.gift?.top_rank ? fetchFigure(uid) : Promise.resolve(null)), [uid, data.data?.gift?.top_rank]);
+  const look = useMemo<Look>(() => (cartoon.loading || figure.loading ? undefined : { photo: null, cartoon: cartoon.data ?? null, figure: figure.data ?? null }),
+    [cartoon.loading, cartoon.data, figure.loading, figure.data]);
   if (!reviewOpen() && !isAdmin) {
     return (
       <div className="container-page max-w-lg py-16 text-center">
@@ -36,16 +40,32 @@ export default function YearReviewPage() {
 }
 
 /** How the dancer looks: undefined while it's still being worked out. */
-export type Look = { photo: string | null; cartoon: CartoonTraits | null } | undefined;
+export type Look = { photo: string | null; cartoon: CartoonTraits | null; figure?: string | null } | undefined;
 
-const PLAIN: Look = { photo: null, cartoon: null };
+const PLAIN: Look = { photo: null, cartoon: null, figure: null };
+
+/** Seconds each story screen stays up before moving on by itself. */
+const SLIDE_SECONDS = 6;
 
 export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
   const navigate = useNavigate();
   const art = useAsync(() => recapArt(r).catch(() => styleArt(r.styles[0]?.slug)), [r]);
+  // Their dancing cartoon is on every screen, not just the last one.
+  const [assets, setAssets] = useState<VideoAssets | null>(null);
+  useEffect(() => {
+    let live = true; setAssets(null);
+    if (look && r.classes > 0) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon, look.figure ?? null).then((a) => live && setAssets(a));
+    return () => { live = false; };
+  }, [r, look]);
   const slides = useMemo(() => buildSlides(r, look, art.data ?? styleArt(r.styles[0]?.slug)), [r, look, art.data]);
   const [i, setI] = useState(0);
   const last = i === slides.length - 1;
+  // Moves on like an Instagram story; tapping still goes back and forward.
+  useEffect(() => {
+    if (last) return;
+    const id = window.setTimeout(() => setI((x) => Math.min(slides.length - 1, x + 1)), SLIDE_SECONDS * 1000);
+    return () => window.clearTimeout(id);
+  }, [i, last, slides.length]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') setI((x) => Math.min(slides.length - 1, x + 1)); if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1)); };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
@@ -56,10 +76,16 @@ export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-600 opacity-60 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-accent-500 opacity-40 blur-3xl" />
         <div className="relative z-10 flex gap-1 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          {slides.map((_, k) => <span key={k} className={`h-1 flex-1 rounded-full ${k <= i ? 'bg-white' : 'bg-white/25'}`} />)}
+          {slides.map((_, k) => (
+            <span key={k} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+              {k < i || (k === i && last) ? <span className="block h-full w-full bg-white" />
+                : k === i ? <span key={i} className="recap-bar block h-full bg-white" style={{ animationDuration: `${SLIDE_SECONDS}s` }} /> : null}
+            </span>
+          ))}
         </div>
         <button className="absolute right-3 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] z-20 rounded-full bg-white/10 px-3 py-1 text-sm font-bold" onClick={() => navigate('/')} aria-label="Close">✕</button>
-        <div className={`relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 pb-6 ${last ? '' : 'pointer-events-none'}`}>{slides[i]}</div>
+        <div key={i} className={`recap-in relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 pb-4 ${last ? '' : 'pointer-events-none'}`}>{slides[i]}</div>
+        {!last && assets && i > 0 && (slides[i] as { key?: string } | undefined)?.key !== 'top10' && <MiniDancer assets={assets} />}
         {!last && (
           <>
             <button className="absolute inset-y-0 left-0 z-0 w-1/3" aria-label="Back" onClick={() => setI(Math.max(0, i - 1))} />
@@ -75,6 +101,40 @@ export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
 const Big = ({ children }: { children: ReactNode }) => <p className="text-[5.5rem] font-black leading-none text-accent-500">{children}</p>;
 const Kicker = ({ children }: { children: ReactNode }) => <p className="text-sm font-extrabold uppercase tracking-widest text-accent-400">{children}</p>;
 
+/** Counts up to n when the screen appears. */
+function CountUp({ n }: { n: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setV(n); return; }
+    const start = performance.now(); let raf = 0;
+    const tick = () => { const u = Math.min(1, (performance.now() - start) / 1400); setV(Math.round(n * (1 - (1 - u) ** 3))); if (u < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [n]);
+  return <>{v}</>;
+}
+
+/** Their cartoon dancing on the beat (no background), cut from the video's stage. */
+function DancerCanvas({ assets, className }: { assets: VideoAssets; className: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d'); if (!g) return;
+    const start = performance.now(); let raf = 0;
+    const tick = () => {
+      g.clearRect(0, 0, VIDEO_W, 1140);
+      g.save(); g.translate(0, -780); drawDancer(g, ((performance.now() - start) / 1000) % 12, assets); g.restore();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [assets]);
+  return <canvas ref={ref} width={VIDEO_W} height={1140} className={className} aria-hidden="true" />;
+}
+
+const MiniDancer = ({ assets }: { assets: VideoAssets }) => (
+  <div className="pointer-events-none relative z-0 flex h-[24vh] shrink-0 justify-center"><DancerCanvas assets={assets} className="h-full w-auto" /></div>
+);
+
 function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
   const name = r.first_name || 'you';
   if (r.classes === 0) {
@@ -88,6 +148,7 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
     ];
   }
   const fav = r.styles[0];
+  const rank = r.gift?.top_rank;
   const s: ReactNode[] = [
     <div key="hi">
       <Kicker>Your {r.year} at Drop</Kicker>
@@ -96,7 +157,7 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
     </div>,
     <div key="classes">
       <Kicker>You danced</Kicker>
-      <Big>{r.classes}</Big>
+      <Big><CountUp n={r.classes} /></Big>
       <p className="text-3xl font-black">{r.classes === 1 ? 'class' : 'classes'}</p>
       <p className="mt-4 text-lg text-white/80">
         {r.top_percent && r.top_percent <= 50 ? <>That puts you in the <strong className="text-white">top {r.top_percent}%</strong> of Drop dancers. 🔥</>
@@ -104,11 +165,27 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
       </p>
     </div>,
   ];
+  if (rank) {
+    s.push(
+      <div key="top10" className="text-center">
+        <Kicker>👑 Drop {r.year} top 10</Kicker>
+        <p className="recap-glow mt-2 text-6xl font-black leading-none text-[#ffc83d]">#{rank}</p>
+        <div className="recap-stage relative mx-auto mt-3 flex h-[52vh] items-center justify-center">
+          <span className="recap-rays pointer-events-none absolute inset-[-30%]" aria-hidden="true" />
+          {look?.figure
+            // never shown above its real size (1024×1536): it only ever shrinks to fit the screen
+            ? <img src={look.figure} alt={`${name}'s Drop top 10 collectible figure`} className="recap-figure relative h-full w-auto max-w-full object-contain" style={{ maxHeight: 1536 }} />
+            : <span className="recap-figure relative flex aspect-square h-[70%] flex-col items-center justify-center rounded-full border-[10px] border-[#ffc83d] bg-[#15151b] font-black text-[#ffc83d]"><span className="text-7xl">#{rank}</span><span className="text-sm tracking-widest">TOP 10 · {r.year}</span></span>}
+        </div>
+        <p className="mt-2 text-base text-white/80">One of the 10 dancers who came to the most classes this year. Legend. 🏆</p>
+      </div>,
+    );
+  }
   if (fav) {
     s.push(
       <div key="style">
         <Kicker>{r.styles.length === 1 ? 'Loyal to one style' : `You tried ${r.styles.length} styles`}</Kicker>
-        <img src={artSrc} alt="" className="mt-4 w-full max-w-xs rounded-3xl object-cover shadow-2xl" style={{ aspectRatio: '4 / 5' }} />
+        <img src={artSrc} alt="" className="mt-3 w-full max-w-[9.5rem] rounded-3xl object-cover shadow-2xl" style={{ aspectRatio: '4 / 5' }} />
         <p className="mt-4 text-3xl font-black">{fav.style} was your thing</p>
         <p className="text-white/80">{fav.classes} {fav.classes === 1 ? 'class' : 'classes'}</p>
         {r.styles.length > 1 && (
@@ -213,7 +290,7 @@ function ShareSlide({ r, look }: { r: YearReview; look: Look }) {
   }, [r, toast]);
   useEffect(() => {
     let live = true; setVideo(null); setAssets(null);
-    if (look) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon).then((a) => live && setAssets(a));
+    if (look) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon, look.figure ?? null).then((a) => live && setAssets(a));
     return () => { live = false; };
   }, [r, look]);
 
