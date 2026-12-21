@@ -6,6 +6,7 @@ import { fetchYearReview, MONTHS, recapArt, renderYearReview, reviewOpen, saveBl
 import { drawDancer, drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
 import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
 import { fetchFigure } from '../lib/recapFigure';
+import { logRecap, type RecapEvent } from '../lib/recapStats';
 import { ErrorNotice, PageSpinner, Spinner, useToast } from '../components/ui';
 
 const fmtDate = (iso: string) => new Intl.DateTimeFormat('en-IE', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
@@ -24,6 +25,9 @@ export default function YearReviewPage() {
   const figure = useAsync(() => (data.data?.gift?.top_rank ? fetchFigure(uid) : Promise.resolve(null)), [uid, data.data?.gift?.top_rank]);
   const look = useMemo<Look>(() => (cartoon.loading || figure.loading ? undefined : { photo: null, cartoon: cartoon.data ?? null, figure: figure.data ?? null }),
     [cartoon.loading, cartoon.data, figure.loading, figure.data]);
+  // Members' own visits are counted (admins previewing someone's aren't).
+  const track = !asUser;
+  useEffect(() => { if (track && data.data) logRecap('open'); }, [track, data.data]);
   if (!reviewOpen() && !isAdmin) {
     return (
       <div className="container-page max-w-lg py-16 text-center">
@@ -36,7 +40,7 @@ export default function YearReviewPage() {
   }
   if (data.loading && !data.data) return <PageSpinner />;
   if (data.error || !data.data) return <div className="container-page py-10"><ErrorNotice error={data.error ?? 'Could not load your year.'} /></div>;
-  return <Story r={data.data} look={look} />;
+  return <Story r={data.data} look={look} onEvent={track ? logRecap : undefined} />;
 }
 
 /** How the dancer looks: undefined while it's still being worked out. */
@@ -47,7 +51,7 @@ const PLAIN: Look = { photo: null, cartoon: null, figure: null };
 /** Seconds each story screen stays up before moving on by itself. */
 const SLIDE_SECONDS = 6;
 
-export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
+export function Story({ r, look = PLAIN, onEvent }: { r: YearReview; look?: Look; onEvent?: (e: RecapEvent) => void }) {
   const navigate = useNavigate();
   const art = useAsync(() => recapArt(r).catch(() => styleArt(r.styles[0]?.slug)), [r]);
   // Their dancing cartoon is on every screen, not just the last one.
@@ -57,9 +61,11 @@ export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
     if (look && r.classes > 0) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon, look.figure ?? null).then((a) => live && setAssets(a));
     return () => { live = false; };
   }, [r, look]);
-  const slides = useMemo(() => buildSlides(r, look, art.data ?? styleArt(r.styles[0]?.slug)), [r, look, art.data]);
+  const slides = useMemo(() => buildSlides(r, look, art.data ?? styleArt(r.styles[0]?.slug), onEvent), [r, look, art.data, onEvent]);
   const [i, setI] = useState(0);
   const last = i === slides.length - 1;
+  const slideKey = (slides[i] as { key?: string } | undefined)?.key;
+  useEffect(() => { if (slideKey === 'top10') onEvent?.('top10'); else if (last) onEvent?.('end'); }, [slideKey, last, onEvent]);
   // Moves on like an Instagram story; tapping still goes back and forward.
   useEffect(() => {
     if (last) return;
@@ -135,7 +141,7 @@ const MiniDancer = ({ assets }: { assets: VideoAssets }) => (
   <div className="pointer-events-none relative z-0 flex h-[24vh] shrink-0 justify-center"><DancerCanvas assets={assets} className="h-full w-auto" /></div>
 );
 
-function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
+function buildSlides(r: YearReview, look: Look, artSrc: string, onEvent?: (e: RecapEvent) => void): ReactNode[] {
   const name = r.first_name || 'you';
   if (r.classes === 0) {
     return [
@@ -252,7 +258,7 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
       </div>,
     );
   }
-  s.push(<ShareSlide key="share" r={r} look={look} />);
+  s.push(<ShareSlide key="share" r={r} look={look} onEvent={onEvent} />);
   return s;
 }
 
@@ -274,7 +280,7 @@ function YearVideo({ r, assets }: { r: YearReview; assets: VideoAssets }) {
   return <canvas ref={ref} width={VIDEO_W} height={VIDEO_H} className="h-full w-full" aria-label={`My ${r.year} at Drop, animated`} />;
 }
 
-function ShareSlide({ r, look }: { r: YearReview; look: Look }) {
+function ShareSlide({ r, look, onEvent }: { r: YearReview; look: Look; onEvent?: (e: RecapEvent) => void }) {
   const toast = useToast();
   const [mode, setMode] = useState<'video' | 'image'>('video');
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -298,17 +304,17 @@ function ShareSlide({ r, look }: { r: YearReview; look: Look }) {
     if (video) return video;
     if (!assets) return null;
     setRec(0);
-    try { const v = await recordYearVideo(r, assets, setRec); setVideo(v); return v; }
+    try { const v = await recordYearVideo(r, assets, setRec); setVideo(v); onEvent?.('video'); return v; }
     catch (e) { toast((e as Error).message || 'Could not make your video', 'error'); return null; }
     finally { setRec(null); }
   };
   const share = async () => {
     setBusy(true);
     try {
-      if (mode === 'image') { if (!blob) return; const res = await shareYearReview(blob, r.year); if (res === 'saved') toast('Image saved: post it to your Story and tag Drop!'); return; }
+      if (mode === 'image') { if (!blob) return; const res = await shareYearReview(blob, r.year); if (res !== 'cancelled') onEvent?.('share'); if (res === 'saved') toast('Image saved: post it to your Story and tag Drop!'); return; }
       // Phones only open the share sheet straight after a tap, so making the video and sharing it are two taps.
       if (!video) { if (await makeVideo()) toast('Your video is ready! Tap Share to post it.'); return; }
-      const res = await shareYearReview(video.blob, r.year, video.ext); if (res === 'saved') toast('Video saved: post it to your Story and tag Drop!');
+      const res = await shareYearReview(video.blob, r.year, video.ext); if (res !== 'cancelled') onEvent?.('share'); if (res === 'saved') toast('Video saved: post it to your Story and tag Drop!');
     } finally { setBusy(false); }
   };
   const save = async () => {

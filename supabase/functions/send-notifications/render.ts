@@ -435,6 +435,12 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         url: `/gift/redeem?code=${encodeURIComponent(String(p.code))}`,
       };
     }
+    case 'recap_top10_seen':
+      return {
+        subject: `👑 ${p.name} just saw their top 10 figure (#${p.rank})`,
+        text: `${hi}\n\n${p.name} (#${p.rank} in the top 10) saw their collectible figure in their Drop 2026 recap on ${when(p.at)}.\n\nSee who has opened their recap:\n${site()}/admin\n\nDrop Studios`,
+        url: '/admin',
+      };
     case 'recap_top10':
       return {
         subject: `👑 You're #${p.rank} in Drop's top 10 of ${p.year}!`,
