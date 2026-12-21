@@ -14,8 +14,8 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({})) as { user_id?: string; user_ids?: string[] };
 
   // Staff batch: called with the service key, makes the cartoons ahead of time (and reports why one fails).
-  const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (Array.isArray(body.user_ids) && bearer && bearer === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+  const staffKey = req.headers.get('x-service-key') ?? '';
+  if (Array.isArray(body.user_ids) && staffKey && staffKey === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
     const db = adminClient();
     const results: Record<string, unknown> = {};
     for (const id of body.user_ids.slice(0, 25)) results[id] = await cartoonFor(db, id, true);
