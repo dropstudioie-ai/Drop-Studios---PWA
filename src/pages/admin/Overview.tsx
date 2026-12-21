@@ -12,6 +12,7 @@ import { ErrorNotice, Notice, PageSpinner, useToast } from '../../components/ui'
 import { Section, Table, Td } from './shared';
 import { useFocus } from '../../lib/focus';
 import { SurveyResults } from './SurveyResults';
+import { RecapStats } from './RecapStats';
 import { REVIEW_FROM } from '../../lib/yearReview';
 import { WellhubOverview } from './Wellhub';
 
@@ -71,6 +72,7 @@ function ManagerOverview() {
   return (
     <div>
       <YearReviewPreview />
+      <RecapStats />
       <SurveyResults />
       <p className="max-w-2xl text-sm text-ink-soft">You’re a <strong>Manager</strong>: you can run classes, members, bookings and events. Sales, payments, refunds and earnings are only visible to full admins.</p>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -103,6 +105,7 @@ function SalesOverview() {
   return (
     <>
       <YearReviewPreview />
+      <RecapStats />
       <SurveyResults />
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <label className="text-sm"><span className="label">From</span><input type="date" className="input" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>

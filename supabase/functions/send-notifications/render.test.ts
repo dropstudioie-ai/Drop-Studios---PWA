@@ -369,3 +369,10 @@ Deno.test('recap top 10 is a push-only nudge to their year', () => {
   assertStringIncludes(m.subject, '#3');
   assertStringIncludes(m.text.split('\n\n')[1]!, 'collectible figure');
 });
+
+Deno.test('owner hears when a top-10 member sees their figure', () => {
+  const m = render({ kind: 'recap_top10_seen', full_name: 'Drop Owner', payload: { name: 'Anna Carolina Coutinho', rank: 3, at: '2026-12-21T22:37:40Z' } })!;
+  assertStringIncludes(m.subject, 'Anna Carolina Coutinho');
+  assertStringIncludes(m.text, '21 December');
+  assertEquals(m.pushOnly, undefined);
+});
