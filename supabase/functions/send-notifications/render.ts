@@ -435,6 +435,12 @@ export function render(n: Pick<Claimed, 'kind' | 'payload' | 'full_name'>): Mess
         url: `/gift/redeem?code=${encodeURIComponent(String(p.code))}`,
       };
     }
+    case 'recap_top10_email':
+      return {
+        subject: `👑 You're #${p.rank} in Drop's top 10 of ${p.year}!`,
+        text: `${hi}\n\nYou're one of the 10 dancers who came to the most classes at Drop in ${p.year}: you're #${p.rank}! 🏆\n\nTo celebrate, we made you something special: your own Drop collectible figure. Open your year at Drop to see it, along with your classes, your favourite style and your gift: 1 free class in January, and you can bring a friend for free too.\n\n${site()}/2026\n\nYou can share it as a video to your Instagram Story. Tag @dropstudios.ie and we'll repost it!\n\nThank you for every class this year. See you on the dance floor 💛\n\nDrop Studios`,
+        url: '/2026',
+      };
     case 'recap_top10_seen':
       return {
         subject: `👑 ${p.name} just saw their top 10 figure (#${p.rank})`,
