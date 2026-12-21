@@ -376,3 +376,11 @@ Deno.test('owner hears when a top-10 member sees their figure', () => {
   assertStringIncludes(m.text, '21 December');
   assertEquals(m.pushOnly, undefined);
 });
+
+Deno.test('top 10 email links to their recap', () => {
+  const m = render({ kind: 'recap_top10_email', full_name: 'Pilar Fernández', payload: { rank: 9, year: 2026 } })!;
+  assertStringIncludes(m.subject, '#9');
+  assertStringIncludes(m.text, 'Hi Pilar,');
+  assertStringIncludes(m.text, 'https://app.example.ie/2026');
+  assertEquals(m.pushOnly, undefined);
+});
