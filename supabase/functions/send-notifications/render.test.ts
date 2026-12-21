@@ -361,3 +361,11 @@ Deno.test('Wellhub alerts: unanswered booking, timetable not updating, daily sum
   assertStringIncludes(d.text, 'Lucy Walsh');
   assertStringIncludes(d.text, 'no class on at that time');
 });
+
+Deno.test('recap top 10 is a push-only nudge to their year', () => {
+  const m = render({ kind: 'recap_top10', full_name: 'Anna Carolina', payload: { rank: 3, year: 2026 } })!;
+  assertEquals(m.pushOnly, true);
+  assertEquals(m.url, '/2026');
+  assertStringIncludes(m.subject, '#3');
+  assertStringIncludes(m.text.split('\n\n')[1]!, 'collectible figure');
+});
