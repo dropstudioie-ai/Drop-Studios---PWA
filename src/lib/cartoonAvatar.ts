@@ -50,8 +50,9 @@ function facePath(g: CanvasRenderingContext2D, shape: string | undefined, FX: nu
  * Draws the head centred on (0, 0), about 300px wide (420px with an afro).
  * t is the time in seconds, beat 0–1 (1 right on the beat) to make the mouth and brows move, sway −1…1 swings long hair.
  * layer 'back' draws only the hair that hangs behind the body, 'front' everything else.
+ * premium (the year's top 10): a gold sunburst, a crown, sparkles, glossier hair and softer shading.
  */
-export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, t: number, beat: number, sway: number, layer: 'back' | 'front' | 'all' = 'all') {
+export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, t: number, beat: number, sway: number, layer: 'back' | 'front' | 'all' = 'all', premium = false) {
   const skin = skinColour(tr);
   const [FX, FY] = FACE[tr.face_shape ?? 'oval'] ?? FACE.oval!;
   const hair = HAIR[tr.hair_colour] ?? HAIR.dark_brown!;
@@ -63,6 +64,7 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
   const lw = (w: number) => { g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; };
   const ell = (x: number, y: number, rx: number, ry: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
 
+  if (premium && layer !== 'front') drawSunburst(g, t);
   // ---- hair behind the head ----
   if (!scarf && layer !== 'front') {
     g.fillStyle = hair;
@@ -113,6 +115,13 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
   // ---- face: chibi, wide with a small chin ----
   facePath(g, tr.face_shape, FX, FY); g.fillStyle = skin; g.fill();
   g.strokeStyle = shade(skin, -0.3); lw(5); g.stroke();
+  if (premium) { // soft light from the top left, shadow on the other side
+    g.save(); facePath(g, tr.face_shape, FX, FY); g.clip();
+    const hi = g.createRadialGradient(-46, -60, 10, -46, -60, 170); hi.addColorStop(0, 'rgba(255,255,255,0.3)'); hi.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = hi; g.fillRect(-FX, -FY, FX * 2, FY * 2);
+    const lo = g.createRadialGradient(60, 90, 20, 60, 90, 150); lo.addColorStop(0, 'rgba(60,20,0,0.18)'); lo.addColorStop(1, 'rgba(60,20,0,0)');
+    g.fillStyle = lo; g.fillRect(-FX, -FY, FX * 2, FY * 2); g.restore();
+  }
   // rosy cheeks
   g.globalAlpha = 0.5; ell(-76, 50, 26, 13, '#ff6b81'); ell(76, 50, 26, 13, '#ff6b81'); g.globalAlpha = 1;
   if (tr.freckles) { g.fillStyle = shade(skin, -0.38); for (const [x, y] of [[-84, 38], [-70, 44], [-90, 50], [84, 38], [70, 44], [90, 50]]) { g.beginPath(); g.arc(x!, y!, 3.2, 0, Math.PI * 2); g.fill(); } }
@@ -241,5 +250,58 @@ export function drawCartoonHead(g: CanvasRenderingContext2D, tr: CartoonTraits, 
     }
     g.beginPath(); g.moveTo(-10, 0); g.quadraticCurveTo(0, -8, 10, 0); g.stroke();
     g.beginPath(); g.moveTo(-90, -6); g.lineTo(-FX, 2); g.moveTo(90, -6); g.lineTo(FX, 2); g.stroke();
+  }
+  if (premium) {
+    if (!covered && style !== 'bald' && style !== 'buzz') { // glossy hair
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; lw(8);
+      g.beginPath(); g.ellipse(0, -6, FX + 4, FY + 6, 0, Math.PI * 1.18, Math.PI * 1.36); g.stroke();
+      lw(5); g.beginPath(); g.ellipse(0, -6, FX - 10, FY - 6, 0, Math.PI * 1.22, Math.PI * 1.3); g.stroke();
+    }
+    drawCrown(g, t, CROWN_Y[covered ? 'cover' : style] ?? -150);
+    drawSparkles(g, t);
+  }
+}
+
+const GOLD = '#ffc83d', GOLD_DARK = '#c98a12', GOLD_LIGHT = '#fff1b8';
+/** Where the crown sits on top of each hairstyle. */
+const CROWN_Y: Record<string, number> = { afro: -200, quiff: -200, bun: -215, curly_short: -165, long_curly: -165, cover: -150 };
+
+/** Slowly turning gold rays and a ring behind a top-10 head. */
+export function drawSunburst(g: CanvasRenderingContext2D, t: number) {
+  g.save(); g.rotate(t * 0.35);
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, w = (Math.PI / n) * 0.55;
+    const gr = g.createLinearGradient(0, 0, Math.cos(a) * 330, Math.sin(a) * 330);
+    gr.addColorStop(0, 'rgba(255,200,61,0.55)'); gr.addColorStop(1, 'rgba(255,200,61,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 330, a - w, a + w); g.closePath(); g.fill();
+  }
+  g.restore();
+  const ring = g.createLinearGradient(-200, -200, 200, 200); ring.addColorStop(0, GOLD_LIGHT); ring.addColorStop(0.5, GOLD); ring.addColorStop(1, GOLD_DARK);
+  g.strokeStyle = ring; g.lineWidth = 14; g.beginPath(); g.arc(0, -10, 205, 0, Math.PI * 2); g.stroke();
+}
+
+/** A small tilted gold crown with a bounce. */
+export function drawCrown(g: CanvasRenderingContext2D, t: number, top: number) {
+  g.save(); g.translate(34, top + 6 + Math.sin(t * Math.PI * 2) * 3); g.rotate(0.22);
+  const w = 120, h = 74;
+  const gr = g.createLinearGradient(0, -h, 0, 10); gr.addColorStop(0, GOLD_LIGHT); gr.addColorStop(0.45, GOLD); gr.addColorStop(1, GOLD_DARK);
+  g.fillStyle = gr; g.strokeStyle = '#7a4d00'; g.lineWidth = 4; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(-w / 2, 0); g.lineTo(-w / 2 - 6, -h); g.lineTo(-w / 4, -h * 0.5); g.lineTo(0, -h - 12); g.lineTo(w / 4, -h * 0.5); g.lineTo(w / 2 + 6, -h); g.lineTo(w / 2, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#ff3d6e'; g.beginPath(); g.arc(0, -24, 10, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#3d7bff'; g.beginPath(); g.arc(-34, -20, 7, 0, Math.PI * 2); g.arc(34, -20, 7, 0, Math.PI * 2); g.fill();
+  for (const x of [-w / 2 - 6, 0, w / 2 + 6]) { g.fillStyle = GOLD_LIGHT; g.beginPath(); g.arc(x, x === 0 ? -h - 12 : -h, 8, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  g.restore();
+}
+
+/** Four-point stars twinkling around the head. */
+export function drawSparkles(g: CanvasRenderingContext2D, t: number) {
+  const spots = [[-190, -150, 0], [200, -60, 1.3], [-210, 60, 2.1], [185, 120, 3.2], [-120, -230, 4.4], [150, -210, 5.1]] as const;
+  for (const [x, y, ph] of spots) {
+    const k = Math.max(0, Math.sin(t * 3 + ph)); if (k < 0.05) continue;
+    const r = 22 * k;
+    g.save(); g.translate(x, y); g.rotate(t + ph); g.fillStyle = k > 0.6 ? '#fff' : GOLD_LIGHT;
+    g.beginPath(); g.moveTo(0, -r); g.quadraticCurveTo(0, 0, r, 0); g.quadraticCurveTo(0, 0, 0, r); g.quadraticCurveTo(0, 0, -r, 0); g.quadraticCurveTo(0, 0, 0, -r); g.fill();
+    g.restore();
   }
 }

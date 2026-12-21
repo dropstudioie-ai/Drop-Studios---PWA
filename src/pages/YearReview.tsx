@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useAsync } from '../lib/useAsync';
 import { fetchYearReview, MONTHS, recapArt, renderYearReview, reviewOpen, saveBlob, shareYearReview, styleArt, type YearReview } from '../lib/yearReview';
-import { drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
+import { drawDancer, drawFrame, loadVideoAssets, makeTimeline, recordYearVideo, VIDEO_H, VIDEO_W, videoSeconds, type VideoAssets } from '../lib/yearReviewVideo';
 import { fetchCartoon, type CartoonTraits } from '../lib/cartoonAvatar';
 import { ErrorNotice, PageSpinner, Spinner, useToast } from '../components/ui';
 
@@ -40,12 +40,29 @@ export type Look = { photo: string | null; cartoon: CartoonTraits | null } | und
 
 const PLAIN: Look = { photo: null, cartoon: null };
 
+/** Seconds each story screen stays up before moving on by itself. */
+const SLIDE_SECONDS = 6;
+
 export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
   const navigate = useNavigate();
   const art = useAsync(() => recapArt(r).catch(() => styleArt(r.styles[0]?.slug)), [r]);
-  const slides = useMemo(() => buildSlides(r, look, art.data ?? styleArt(r.styles[0]?.slug)), [r, look, art.data]);
+  const rank = r.gift?.top_rank ?? null;
+  // Their dancing cartoon (gold for the top 10) is on every screen, not just the last one.
+  const [assets, setAssets] = useState<VideoAssets | null>(null);
+  useEffect(() => {
+    let live = true; setAssets(null);
+    if (look && r.classes > 0) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon, rank).then((a) => live && setAssets(a));
+    return () => { live = false; };
+  }, [r, look, rank]);
+  const slides = useMemo(() => buildSlides(r, look, art.data ?? styleArt(r.styles[0]?.slug), assets), [r, look, art.data, assets]);
   const [i, setI] = useState(0);
   const last = i === slides.length - 1;
+  // Moves on like an Instagram story; tapping still goes back and forward.
+  useEffect(() => {
+    if (last) return;
+    const id = window.setTimeout(() => setI((x) => Math.min(slides.length - 1, x + 1)), SLIDE_SECONDS * 1000);
+    return () => window.clearTimeout(id);
+  }, [i, last, slides.length]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') setI((x) => Math.min(slides.length - 1, x + 1)); if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1)); };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
@@ -56,10 +73,16 @@ export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-600 opacity-60 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-accent-500 opacity-40 blur-3xl" />
         <div className="relative z-10 flex gap-1 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          {slides.map((_, k) => <span key={k} className={`h-1 flex-1 rounded-full ${k <= i ? 'bg-white' : 'bg-white/25'}`} />)}
+          {slides.map((_, k) => (
+            <span key={k} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+              {k < i || (k === i && last) ? <span className="block h-full w-full bg-white" />
+                : k === i ? <span key={i} className="recap-bar block h-full bg-white" style={{ animationDuration: `${SLIDE_SECONDS}s` }} /> : null}
+            </span>
+          ))}
         </div>
         <button className="absolute right-3 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] z-20 rounded-full bg-white/10 px-3 py-1 text-sm font-bold" onClick={() => navigate('/')} aria-label="Close">✕</button>
-        <div className={`relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 pb-6 ${last ? '' : 'pointer-events-none'}`}>{slides[i]}</div>
+        <div key={i} className={`recap-in relative z-10 flex flex-1 flex-col justify-center overflow-y-auto px-6 pb-4 ${last ? '' : 'pointer-events-none'}`}>{slides[i]}</div>
+        {!last && assets && (slides[i] as { key?: string } | undefined)?.key !== 'top10' && <MiniDancer assets={assets} />}
         {!last && (
           <>
             <button className="absolute inset-y-0 left-0 z-0 w-1/3" aria-label="Back" onClick={() => setI(Math.max(0, i - 1))} />
@@ -75,7 +98,41 @@ export function Story({ r, look = PLAIN }: { r: YearReview; look?: Look }) {
 const Big = ({ children }: { children: ReactNode }) => <p className="text-[5.5rem] font-black leading-none text-accent-500">{children}</p>;
 const Kicker = ({ children }: { children: ReactNode }) => <p className="text-sm font-extrabold uppercase tracking-widest text-accent-400">{children}</p>;
 
-function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
+/** Counts up to n when the screen appears. */
+function CountUp({ n }: { n: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setV(n); return; }
+    const start = performance.now(); let raf = 0;
+    const tick = () => { const u = Math.min(1, (performance.now() - start) / 1400); setV(Math.round(n * (1 - (1 - u) ** 3))); if (u < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [n]);
+  return <>{v}</>;
+}
+
+/** Their cartoon dancing on the beat (no background), cut from the video's stage. */
+function DancerCanvas({ assets, className }: { assets: VideoAssets; className: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d'); if (!g) return;
+    const start = performance.now(); let raf = 0;
+    const tick = () => {
+      g.clearRect(0, 0, VIDEO_W, 1140);
+      g.save(); g.translate(0, -780); drawDancer(g, ((performance.now() - start) / 1000) % 12, assets); g.restore();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [assets]);
+  return <canvas ref={ref} width={VIDEO_W} height={1140} className={className} aria-hidden="true" />;
+}
+
+const MiniDancer = ({ assets }: { assets: VideoAssets }) => (
+  <div className="pointer-events-none relative z-0 flex h-[24vh] shrink-0 justify-center"><DancerCanvas assets={assets} className="h-full w-auto" /></div>
+);
+
+function buildSlides(r: YearReview, look: Look, artSrc: string, assets: VideoAssets | null): ReactNode[] {
   const name = r.first_name || 'you';
   if (r.classes === 0) {
     return [
@@ -88,6 +145,7 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
     ];
   }
   const fav = r.styles[0];
+  const rank = r.gift?.top_rank;
   const s: ReactNode[] = [
     <div key="hi">
       <Kicker>Your {r.year} at Drop</Kicker>
@@ -96,7 +154,7 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
     </div>,
     <div key="classes">
       <Kicker>You danced</Kicker>
-      <Big>{r.classes}</Big>
+      <Big><CountUp n={r.classes} /></Big>
       <p className="text-3xl font-black">{r.classes === 1 ? 'class' : 'classes'}</p>
       <p className="mt-4 text-lg text-white/80">
         {r.top_percent && r.top_percent <= 50 ? <>That puts you in the <strong className="text-white">top {r.top_percent}%</strong> of Drop dancers. 🔥</>
@@ -104,11 +162,22 @@ function buildSlides(r: YearReview, look: Look, artSrc: string): ReactNode[] {
       </p>
     </div>,
   ];
+  if (rank) {
+    s.push(
+      <div key="top10" className="text-center">
+        <Kicker>👑 Drop {r.year} top 10</Kicker>
+        <p className="recap-glow mt-3 text-[5.5rem] font-black leading-none text-[#ffc83d]">#{rank}</p>
+        <p className="text-3xl font-black">of all Drop dancers</p>
+        {assets && <div className="mx-auto mt-2 h-[34vh]"><DancerCanvas assets={assets} className="mx-auto h-full w-auto" /></div>}
+        <p className="mt-2 text-lg text-white/80">You’re one of the 10 dancers who came to the most classes this year. Legend. 🏆</p>
+      </div>,
+    );
+  }
   if (fav) {
     s.push(
       <div key="style">
         <Kicker>{r.styles.length === 1 ? 'Loyal to one style' : `You tried ${r.styles.length} styles`}</Kicker>
-        <img src={artSrc} alt="" className="mt-4 w-full max-w-xs rounded-3xl object-cover shadow-2xl" style={{ aspectRatio: '4 / 5' }} />
+        <img src={artSrc} alt="" className="mt-3 w-full max-w-[9.5rem] rounded-3xl object-cover shadow-2xl" style={{ aspectRatio: '4 / 5' }} />
         <p className="mt-4 text-3xl font-black">{fav.style} was your thing</p>
         <p className="text-white/80">{fav.classes} {fav.classes === 1 ? 'class' : 'classes'}</p>
         {r.styles.length > 1 && (
@@ -213,7 +282,7 @@ function ShareSlide({ r, look }: { r: YearReview; look: Look }) {
   }, [r, toast]);
   useEffect(() => {
     let live = true; setVideo(null); setAssets(null);
-    if (look) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon).then((a) => live && setAssets(a));
+    if (look) loadVideoAssets(look.photo, r.first_name || '?', look.cartoon, r.gift?.top_rank ?? null).then((a) => live && setAssets(a));
     return () => { live = false; };
   }, [r, look]);
 
