@@ -1,9 +1,17 @@
 import { Link } from 'react-router-dom';
-import { formatKey } from '../domain/time';
+import { addDaysToKey, formatKey, zonedTime } from '../domain/time';
+import { api } from '../api';
+import { useAsync } from '../lib/useAsync';
 import type { GuestWorkshop } from '../config/guestWorkshops';
 
 /** Big feature on the home page while a guest workshop is coming up. */
 export function GuestWorkshopBanner({ w }: { w: GuestWorkshop }) {
+  // Shown only once the classes are released (hidden classes don't come back for members and visitors).
+  const live = useAsync(async () => {
+    const list = await api.sessions(zonedTime(w.day).toISOString(), zonedTime(addDaysToKey(w.day, 1)).toISOString());
+    return list.some((s) => s.is_special && s.instructor?.full_name === w.instructorName);
+  }, [w.slug]);
+  if (!live.data) return null;
   return (
     <section className="relative isolate overflow-hidden bg-[#0b0b0d] text-white" aria-labelledby="guest-h">
       <div className="pointer-events-none absolute right-[-10%] top-1/2 -z-10 h-[36rem] w-[36rem] -translate-y-1/2 rounded-full bg-accent-500/35 blur-3xl" />

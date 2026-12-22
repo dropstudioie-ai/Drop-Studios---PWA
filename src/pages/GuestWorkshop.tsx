@@ -28,6 +28,17 @@ export default function GuestWorkshopPage({ slug }: { slug: string }) {
   const list = classes.data ?? [];
   const past = new Date(`${w.day}T23:59:59Z`) < new Date();
 
+  // Until the owner releases the classes, only staff can see them: everyone else gets a plain "coming soon".
+  if (classes.loading && !classes.data) return <PageSpinner />;
+  if (classes.data && list.length === 0) {
+    return (
+      <div className="container-page max-w-lg py-24 text-center">
+        <h1 className="font-display text-4xl font-black uppercase">Coming soon</h1>
+        <p className="mt-3 text-ink-soft">Something special is on the way. Follow @dropstudios.ie on Instagram to be the first to know.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-[#0b0b0d] text-white">
       <Hero w={w} classes={list} past={past} onBook={setOpen} />
@@ -35,12 +46,10 @@ export default function GuestWorkshopPage({ slug }: { slug: string }) {
       <section id="classes" className="container-page py-14 sm:py-20" aria-labelledby="classes-h">
         <p className="text-xs font-bold uppercase tracking-[0.3em] text-accent-500">One night · two classes</p>
         <h2 id="classes-h" className="mt-2 font-display text-4xl font-black uppercase leading-[0.95] sm:text-6xl">Pick your class.<br /><span className="text-accent-500">Or take both.</span></h2>
-        {classes.loading && <PageSpinner />}
         {classes.error && <p className="mt-6 text-white/70">Couldn’t load the classes. Please refresh the page.</p>}
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           {list.map((s) => <ClassPanel key={s.id} w={w} s={s} past={past} onBook={() => setOpen(s)} />)}
         </div>
-        {list.length === 0 && classes.data && <p className="mt-6 text-white/70">Tickets go on sale soon.</p>}
       </section>
 
       <section className="border-y border-white/10 bg-white/[0.03]">
