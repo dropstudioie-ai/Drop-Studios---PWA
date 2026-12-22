@@ -3,24 +3,25 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { MemberViewPicker } from '../../components/MemberViewPicker';
 
+// Ordered by how often the team uses each section (audit log, Dec 2026): daily work first, setup last.
 const TABS = [
   ['', 'Overview'],
-  ['finance', 'Finance'],
-  ['timetable', 'Timetable'],
-  ['bookings', 'Bookings'],
-  ['wellhub', 'Wellhub'],
-  ['events', 'Events'],
-  ['feedback', 'Feedback'],
-  ['thamires', 'Thamires'],
-  ['gifts', 'Gift cards'],
-  ['rentals', 'Studio rental'],
-  ['calendar', 'Calendar'],
   ['customers', 'Members'],
+  ['timetable', 'Timetable'],
+  ['rentals', 'Studio rental'],
+  ['thamires', 'Thamires'],
+  ['bookings', 'Bookings'],
+  ['finance', 'Finance'],
+  ['instructors', 'Instructors'],
+  ['wellhub', 'Wellhub'],
+  ['calendar', 'Calendar'],
+  ['events', 'Events'],
+  ['gifts', 'Gift cards'],
+  ['feedback', 'Feedback'],
   ['plans', 'Plans'],
   ['styles', 'Styles'],
-  ['instructors', 'Instructors'],
-  ['audit', 'Audit log'],
   ['settings', 'Settings'],
+  ['audit', 'Audit log'],
 ] as const;
 
 export default function AdminLayout() {

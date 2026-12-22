@@ -207,15 +207,18 @@ export default function AdminRentals() {
   const toast = useToast();
   const from = new Date(Date.now() - 7 * 864e5), to = new Date(Date.now() + 16 * 7 * 864e5);
   const list = useAsync(() => rentals.admin(from, to), []);
+  // Requests can be for any date (a hen party next summer), so look for them well beyond the 16-week list.
+  const far = useAsync(() => rentals.admin(new Date(), new Date(Date.now() + 3 * 365 * 864e5)), []);
   const settings = useAsync(() => rentals.settings(), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [renterId, setRenterId] = useState<string | null>(null);
-  const focusReq = useFocus('requests', !!list.data && list.data.some((r) => r.status === 'pending_approval'));
+  const focusReq = useFocus('requests', [...(list.data ?? []), ...(far.data ?? [])].some((r) => r.status === 'pending_approval'));
   if (list.loading && !list.data) return <PageSpinner />;
   if (list.error) return <ErrorNotice error={list.error} onRetry={list.reload} />;
   const rows = list.data ?? [];
-  const pending = rows.filter((r) => r.status === 'pending_approval');
+  const pending = [...rows, ...(far.data ?? []).filter((f) => !rows.some((r) => r.booking_id === f.booking_id))]
+    .filter((r) => r.status === 'pending_approval').sort((x, y) => x.starts_at.localeCompare(y.starts_at));
   const firstOfSeries = pending.filter((r, i) => !r.series_id || pending.findIndex((x) => x.series_id === r.series_id) === i);
   const upcoming = rows.filter((r) => new Date(r.ends_at) > new Date() && ['confirmed', 'awaiting_payment', 'held'].includes(r.status));
   const weekRevenue = upcoming.filter((r) => r.status === 'confirmed' && new Date(r.starts_at).getTime() < Date.now() + 7 * 864e5).reduce((n, r) => n + r.total_cents, 0);
@@ -228,7 +231,7 @@ export default function AdminRentals() {
         <Link to="/rent" className="chip bg-canvas font-semibold">Open the booking page ↗</Link>
       </div>
       <Section id="requests" title="Requests waiting for you" className={focusReq}>
-        {firstOfSeries.length ? <ul className="space-y-3">{firstOfSeries.map((r) => <Request key={r.booking_id} r={r} count={pending.filter((x) => r.series_id && x.series_id === r.series_id).length || 1} onDone={list.reload} onRenter={setRenterId} />)}</ul>
+        {firstOfSeries.length ? <ul className="space-y-3">{firstOfSeries.map((r) => <Request key={r.booking_id} r={r} count={pending.filter((x) => r.series_id && x.series_id === r.series_id).length || 1} onDone={() => { list.reload(); far.reload(); }} onRenter={setRenterId} />)}</ul>
           : <p className="text-sm text-muted">Nothing to approve. 🎉</p>}
       </Section>
       {renterId && <RenterSheet load={{ userId: renterId }} onClose={() => setRenterId(null)} onChanged={list.reload} />}
