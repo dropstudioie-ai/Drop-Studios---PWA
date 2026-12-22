@@ -76,6 +76,10 @@ export interface ClassSession {
   is_special: boolean;
   ticket_price_cents: number | null;
   member_ticket_price_cents?: number | null;
+  /** Early-bird workshops: the lower price, the full price after, and how many tickets are left at the lower price. */
+  early_ticket_price_cents?: number | null;
+  full_ticket_price_cents?: number | null;
+  early_tickets_left?: number | null;
   status: 'scheduled' | 'cancelled';
   cancel_reason: string | null;
   /** A theme or workshop organised by the instructor. */

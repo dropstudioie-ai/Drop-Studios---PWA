@@ -172,7 +172,7 @@ export function BookingSheet({ session, onClose, onChanged, onOpenSession }: Pro
 
   return (
     <Sheet open onClose={onClose} title={session.title}>
-      {sessionImage(session.style?.slug, session.instructor_id, session.starts_at) && (
+      {!session.event?.artwork_path && sessionImage(session.style?.slug, session.instructor_id, session.starts_at) && (
         <img src={sessionImage(session.style?.slug, session.instructor_id, session.starts_at)!.wide} alt="" width={1600} height={900} className="-mt-2 mb-3 aspect-[16/9] w-full rounded-2xl object-cover" />
       )}
       <div className="-mt-2 rounded-2xl bg-canvas p-4">
@@ -211,7 +211,7 @@ export function BookingSheet({ session, onClose, onChanged, onOpenSession }: Pro
               {dropInPrice != null ? `Drop In ${formatPrice(dropInPrice)}, or use a membership. ` : ''}
               Log in or create an account to {ticketPrice != null ? 'buy a ticket' : 'book this class'}.
             </p>
-            <Link to={`/login?next=${encodeURIComponent('/timetable')}`} className="btn-primary w-full">Log in</Link>
+            <Link to={`/login?next=${encodeURIComponent(window.location.pathname === '/' ? '/timetable' : window.location.pathname)}`} className="btn-primary w-full">Log in</Link>
             <Link to="/register" className="btn-outline w-full">Create an account</Link>
           </div>
         )}
@@ -290,6 +290,9 @@ export function BookingSheet({ session, onClose, onChanged, onOpenSession }: Pro
               <button className="btn-accent w-full text-lg" disabled={busy} onClick={buyTicket}>
                 {busy && <Spinner />}{paymentsMode === 'test' ? 'Get TEST ticket' : 'Buy ticket'}
               </button>
+              {session.early_tickets_left != null && session.early_tickets_left > 0 && session.full_ticket_price_cents != null && ticketPrice === session.early_ticket_price_cents && (
+                <p className="text-center text-sm font-semibold text-accent-600">Early-bird price: {session.early_tickets_left === 1 ? 'last ticket' : `only ${session.early_tickets_left} left`} at {formatPrice(ticketPrice)}, then {formatPrice(session.full_ticket_price_cents)}.</p>
+              )}
               {!opts.ticket_is_member_price && opts.member_ticket_price_cents != null && opts.member_ticket_price_cents < ticketPrice && (
                 <p className="text-center text-sm text-ink-soft">Members pay {formatPrice(opts.member_ticket_price_cents)}.</p>
               )}
