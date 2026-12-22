@@ -378,14 +378,14 @@ export function WellhubOverview({ from, to }: { from: string; to: string }) {
   return (
     <div className="mt-8">
       <Section title="Wellhub" actions={<Link to="/admin/wellhub" className="btn-outline btn-sm">Full Wellhub report</Link>}>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Link to="/admin/wellhub" className="grid grid-cols-2 gap-3 rounded-2xl transition hover:opacity-90 lg:grid-cols-4" title="Open the full Wellhub report">
           <Stat label="Wellhub visits" value={String(s.attended)} note={`${s.visits_confirmed} confirmed by Wellhub · ${s.walk_ins} walk-ins`} />
           {money
             ? <Stat label="Wellhub earnings (estimate)" value={eur(r.finance!.estimated_cents ?? 0)} note={r.finance!.payouts_cents != null ? `Paid: ${eur(r.finance!.payouts_cents)}` : 'Confirmed visits × your rate'} />
             : <Stat label="Share of attendance" value={pct(s.attended, s.attended + s.member_attendance)} note="Wellhub guests of everyone who came" />}
           <Stat label="Wellhub people" value={String(s.unique_users)} note={`${s.new_users} new · ${s.became_members} became Drop members`} />
           <Stat label="No-shows / late cancels" value={`${s.no_shows} / ${s.late_cancelled}`} note={`${s.rejected} bookings turned down`} />
-        </div>
+        </Link>
       </Section>
     </div>
   );

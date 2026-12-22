@@ -56,7 +56,7 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
 }
 
 /** Bottom sheet on phones, centred dialog on larger screens. */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, children, wide = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   // Keep the latest onClose without re-running the effect: callers pass a new
   // function on every render, and re-running would pull focus back to the
@@ -80,7 +80,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]" onClick={onClose} />
-      <div ref={ref} tabIndex={-1} className="relative max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl outline-none sm:max-w-lg sm:rounded-3xl">
+      <div ref={ref} tabIndex={-1} className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl outline-none sm:rounded-3xl ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'}`}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="text-xl font-extrabold">{title}</h2>
           <button className="-m-2 rounded-full p-2 text-muted hover:bg-canvas" onClick={onClose} aria-label="Close"><XIcon /></button>
