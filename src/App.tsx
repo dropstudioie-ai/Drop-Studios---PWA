@@ -7,6 +7,7 @@ import { PageSpinner, ToastProvider } from './components/ui';
 import { isSupabaseConfigured } from './lib/supabase';
 import Home from './pages/Home';
 import Timetable from './pages/Timetable';
+import { GUEST_WORKSHOPS } from './config/guestWorkshops';
 import Memberships from './pages/Memberships';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth';
 import { Privacy, Terms } from './pages/Legal';
@@ -18,6 +19,7 @@ const Checkout = lazy(() => import('./pages/Checkout'));
 const CheckoutSuccess = lazy(() => import('./pages/CheckoutResult').then((m) => ({ default: m.CheckoutSuccess })));
 const CheckoutCancelled = lazy(() => import('./pages/CheckoutResult').then((m) => ({ default: m.CheckoutCancelled })));
 const Account = lazy(() => import('./pages/Account'));
+const GuestWorkshopPage = lazy(() => import('./pages/GuestWorkshop'));
 const GiftShop = lazy(() => import('./pages/Gift'));
 const GiftRedeem = lazy(() => import('./pages/Gift').then((m) => ({ default: m.GiftRedeem })));
 const GiftCardPrint = lazy(() => import('./pages/Gift').then((m) => ({ default: m.GiftCardPrint })));
@@ -96,6 +98,7 @@ export default function App() {
                 <Route path="app" element={<GetApp />} />
                 <Route path="gift" element={<GiftShop />} />
                 <Route path="rent" element={<Rent />} />
+                {GUEST_WORKSHOPS.map((w) => <Route key={w.slug} path={w.slug} element={<GuestWorkshopPage slug={w.slug} />} />)}
                 <Route path="gift/redeem" element={<RequireAuth><GiftRedeem /></RequireAuth>} />
                 <Route path="gift/card/:id" element={<RequireAuth><GiftCardPrint /></RequireAuth>} />
                 <Route path="checkout/success" element={<RequireAuth><CheckoutSuccess /></RequireAuth>} />

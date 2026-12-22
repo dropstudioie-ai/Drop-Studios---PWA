@@ -16,6 +16,8 @@ import { FeedbackPrompt } from './Feedback';
 import { MyBookings } from '../components/MyBookings';
 import { IntroUpgradeCard } from '../components/IntroUpgradeCard';
 import { YearReviewBanner } from '../components/YearReviewBanner';
+import { GuestWorkshopBanner } from '../components/GuestWorkshopBanner';
+import { upcomingGuestWorkshop } from '../config/guestWorkshops';
 
 export default function Home() {
   const { isStaff } = useAuth();
@@ -33,10 +35,12 @@ function MemberHome() {
   const styles = useAsync(() => api.styles(), []);
   const plans = useAsync(() => api.plans(), []);
   const intro = plans.data?.find((p) => p.first_time_only);
+  const guest = upcomingGuestWorkshop();
   const cheapestRegular = sortPlans(plans.data?.filter((p) => !p.first_time_only) ?? [])[0];
 
   return (
     <>
+      {guest && <GuestWorkshopBanner w={guest} />}
       <section className="relative overflow-hidden bg-ink text-white">
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-600 opacity-60 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-accent-500 opacity-40 blur-3xl" />
