@@ -15,6 +15,7 @@ import { SurveyResults } from './SurveyResults';
 import { RecapStats } from './RecapStats';
 import { REVIEW_FROM } from '../../lib/yearReview';
 import { WellhubOverview } from './Wellhub';
+import { DetailsProvider, useDetails, type DetailKind } from './OverviewDetails';
 
 interface Analytics {
   revenue_cents: number;
@@ -31,15 +32,18 @@ interface Analytics {
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
-function Stat({ label, value, note }: { label: string; value: string | null; note?: string }) {
+function Stat({ label, value, note, onClick }: { label: string; value: string | null; note?: string; onClick?: () => void }) {
+  const Box = onClick ? 'button' : 'div';
   return (
-    <div className="card p-4">
+    <Box type={onClick ? 'button' : undefined} onClick={onClick}
+      className={`card p-4 text-left ${onClick ? 'cursor-pointer transition hover:shadow-md hover:ring-2 hover:ring-brand-600/30 focus-visible:ring-2 focus-visible:ring-brand-600' : ''}`}>
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
       {value === null
         ? <p className="mt-1 text-lg font-semibold text-muted">No data yet</p>
         : <p className="mt-1 font-display text-2xl font-black text-ink">{value}</p>}
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
-    </div>
+      {onClick && <p className="mt-2 text-xs font-semibold text-brand-600">See details →</p>}
+    </Box>
   );
 }
 
@@ -62,8 +66,7 @@ function YearReviewPreview() {
 
 export default function Overview() {
   const { canViewFinance } = useAuth();
-  if (!canViewFinance) return <ManagerOverview />;
-  return <SalesOverview />;
+  return <DetailsProvider>{canViewFinance ? <SalesOverview /> : <ManagerOverview />}</DetailsProvider>;
 }
 
 function ManagerOverview() {
@@ -100,6 +103,8 @@ function SalesOverview() {
   const t = tickets.data;
 
   const d = a.data;
+  const openDetails = useDetails();
+  const show = (kind: DetailKind, title: string, planCode?: string) => () => openDetails({ kind, title, from, to, planCode });
   const maxRevenue = Math.max(1, ...(d?.sales_by_plan.map((p) => p.revenue_cents) ?? [1]));
 
   return (
@@ -121,27 +126,27 @@ function SalesOverview() {
           <PendingRentalRefunds />
           {d.test_payments_excluded > 0 && <div className="mb-4"><Notice tone="test">{d.test_payments_excluded} TEST payment(s) in this period are excluded from all revenue figures.</Notice></div>}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Revenue" value={formatPrice(d.revenue_cents, 'EUR', { forceDecimals: true })}
+            <Stat label="Revenue" onClick={show('revenue', 'Payments')} value={formatPrice(d.revenue_cents, 'EUR', { forceDecimals: true })}
               note={t && (t.tickets_sold + t.drop_ins_sold) > 0
                 ? `${d.sales - t.tickets_sold - t.drop_ins_sold} memberships · ${t.drop_ins_sold} Drop Ins · ${t.tickets_sold} tickets`
                 : `${d.sales} membership sales`} />
-            <Stat label="Revenue / attended class" value={d.revenue_per_attended_class_cents === null ? null : formatPrice(d.revenue_per_attended_class_cents, 'EUR', { forceDecimals: true })}
+            <Stat label="Revenue / attended class" onClick={show('attended', 'Attendance by class')} value={d.revenue_per_attended_class_cents === null ? null : formatPrice(d.revenue_per_attended_class_cents, 'EUR', { forceDecimals: true })}
               note={d.unmarked_past_bookings ? `${d.unmarked_past_bookings} past bookings not marked attended yet` : `${d.attended_classes} attended`} />
-            <Stat label="Class occupancy" value={d.classes ? pct(d.classes.occupancy_rate) : null} note={d.classes ? `${d.classes.booked} of ${d.classes.capacity} spots, ${d.classes.sessions} classes` : 'No past classes in range'} />
-            <Stat label="Intro conversion" value={d.intro_conversion ? pct(d.intro_conversion.rate) : null}
+            <Stat label="Class occupancy" onClick={show('occupancy', 'Class occupancy')} value={d.classes ? pct(d.classes.occupancy_rate) : null} note={d.classes ? `${d.classes.booked} of ${d.classes.capacity} spots, ${d.classes.sessions} classes` : 'No past classes in range'} />
+            <Stat label="Intro conversion" onClick={show('intro', 'Intro offer buyers')} value={d.intro_conversion ? pct(d.intro_conversion.rate) : null}
               note={d.intro_conversion ? `${d.intro_conversion.converted} of ${d.intro_conversion.intro_customers} bought again` : 'No intro sales in range'} />
-            <Stat label="Avg classes used" value={d.membership_usage ? `${d.membership_usage.avg_classes_used} / ${d.membership_usage.avg_classes_available}` : null}
+            <Stat label="Avg classes used" onClick={show('usage', 'Finished memberships')} value={d.membership_usage ? `${d.membership_usage.avg_classes_used} / ${d.membership_usage.avg_classes_available}` : null}
               note={d.membership_usage ? `${d.membership_usage.finished_memberships} finished memberships` : 'No finished memberships yet'} />
-            <Stat label="Repeat purchase rate" value={d.membership_usage ? pct(d.membership_usage.repeat_purchase_rate) : null} />
-            <Stat label="Expired with unused classes" value={d.membership_usage ? String(d.membership_usage.expired_with_unused_classes) : null} />
-            <Stat label="Cancellations" value={d.classes ? String(d.classes.cancellations) : null}
+            <Stat label="Repeat purchase rate" onClick={show('repeat', 'Finished memberships: did they buy again?')} value={d.membership_usage ? pct(d.membership_usage.repeat_purchase_rate) : null} />
+            <Stat label="Expired with unused classes" onClick={show('unused', 'Expired with unused classes')} value={d.membership_usage ? String(d.membership_usage.expired_with_unused_classes) : null} />
+            <Stat label="Cancellations" onClick={show('cancellations', 'Cancellations and no-shows')} value={d.classes ? String(d.classes.cancellations) : null}
               note={d.classes ? `${d.classes.late_cancellations} late · ${d.classes.no_shows} no-shows · ${d.classes.cancelled_by_studio} ${d.classes.cancelled_by_studio === 1 ? 'class' : 'classes'} cancelled by studio` : undefined} />
           </div>
 
           {t && (t.tickets_sold > 0 || t.drop_ins_sold > 0) && (
             <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label="Drop Ins" value={String(t.drop_ins_sold)} note={`${formatPrice(t.drop_in_revenue_cents, 'EUR', { forceDecimals: true })} revenue`} />
-              <Stat label="Workshop tickets" value={String(t.tickets_sold)} note={`${formatPrice(t.ticket_revenue_cents, 'EUR', { forceDecimals: true })} revenue`} />
+              <Stat label="Drop Ins" onClick={show('drop_ins', 'Drop Ins')} value={String(t.drop_ins_sold)} note={`${formatPrice(t.drop_in_revenue_cents, 'EUR', { forceDecimals: true })} revenue`} />
+              <Stat label="Workshop tickets" onClick={show('tickets', 'Workshop tickets')} value={String(t.tickets_sold)} note={`${formatPrice(t.ticket_revenue_cents, 'EUR', { forceDecimals: true })} revenue`} />
             </div>
           )}
 
@@ -153,7 +158,9 @@ function SalesOverview() {
                 <>
                   <ul className="card space-y-3 p-4" aria-label="Revenue by plan">
                     {d.sales_by_plan.map((p) => (
-                      <li key={p.plan_code} className="grid grid-cols-[8rem_1fr_4.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_5rem]"
+                      <li key={p.plan_code} role="button" tabIndex={0} onClick={show('plan', p.plan_name, p.plan_code)}
+                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && show('plan', p.plan_name, p.plan_code)()}
+                        className="-mx-2 cursor-pointer rounded-lg px-2 py-1 hover:bg-canvas grid grid-cols-[8rem_1fr_4.5rem] items-center gap-3 text-sm sm:grid-cols-[12rem_1fr_5rem]"
                         title={`${p.plan_name}: ${formatPrice(p.revenue_cents, 'EUR', { forceDecimals: true })} from ${p.sales} sales`}>
                         <span className="truncate font-semibold text-ink-soft">{p.plan_name}</span>
                         <span className="h-4 rounded-r bg-canvas">
@@ -166,7 +173,7 @@ function SalesOverview() {
                   <div className="mt-3">
                     <Table head={['Plan', 'Sales', 'Revenue']}>
                       {d.sales_by_plan.map((p) => (
-                        <tr key={p.plan_code}><Td>{p.plan_name}</Td><Td className="tabular-nums">{p.sales}</Td><Td className="tabular-nums">{formatPrice(p.revenue_cents, 'EUR', { forceDecimals: true })}</Td></tr>
+                        <tr key={p.plan_code} className="cursor-pointer hover:bg-canvas" onClick={show('plan', p.plan_name, p.plan_code)}><Td className="font-semibold text-brand-600 underline">{p.plan_name}</Td><Td className="tabular-nums">{p.sales}</Td><Td className="tabular-nums">{formatPrice(p.revenue_cents, 'EUR', { forceDecimals: true })}</Td></tr>
                       ))}
                     </Table>
                   </div>
