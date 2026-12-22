@@ -121,8 +121,10 @@ export const ig = {
   replyToComment: (cfg: IgConfig, commentId: string, text: string) =>
     graph<{ id?: string }>(cfg, `${commentId}/replies`, { method: 'POST', params: { message: text } }),
   /** Publish an image or video Story (two steps: create the container, then publish it). */
-  publishStory: async (cfg: IgConfig, url: string, kind: 'image' | 'video' = 'image') => {
-    const c = await graph<{ id: string }>(cfg, `${cfg.userId}/media`, { method: 'POST', params: { [kind === 'video' ? 'video_url' : 'image_url']: url, media_type: 'STORIES' } });
+  publishStory: async (cfg: IgConfig, url: string, kind: 'image' | 'video' = 'image', tags: string[] = []) => {
+    const params: Record<string, string> = { [kind === 'video' ? 'video_url' : 'image_url']: url, media_type: 'STORIES' };
+    if (tags.length) params.user_tags = JSON.stringify(tags.map((username) => ({ username })));
+    const c = await graph<{ id: string }>(cfg, `${cfg.userId}/media`, { method: 'POST', params });
     // Give Instagram time to fetch (and, for videos, process) the file before publishing.
     for (let i = 0; i < (kind === 'video' ? 40 : 10); i++) {
       const st = await graph<{ status_code?: string }>(cfg, c.id, { params: { fields: 'status_code' } }).catch(() => ({ status_code: 'IN_PROGRESS' }));

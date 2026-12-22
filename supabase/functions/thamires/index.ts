@@ -137,6 +137,30 @@ async function sendDraft(db: Db, messageId: string, text: string, actor: string 
   }
 }
 
+/** Repost a Story that tagged Drop to Drop's own Story, tagging the person back. */
+async function repostMention(db: Db, mentionId: string, actor: string | null) {
+  const cfg = igConfig(); if (!cfg) throw new Error('Instagram is not connected yet.');
+  const { data: mn } = await db.from('assistant_mentions').select('id, kind, username, media_url').eq('id', mentionId).single();
+  if (!mn || mn.kind !== 'story' || !mn.media_url) throw new Error('not_found');
+  const res = await fetch(mn.media_url);
+  if (!res.ok) throw new Error('Instagram no longer has this Story (they expire after 24 hours).');
+  const type = (res.headers.get('content-type') ?? 'image/jpeg').split(';')[0];
+  const kind: 'image' | 'video' = type.startsWith('video') ? 'video' : 'image';
+  const path = `reposts/${mn.id}.${kind === 'video' ? 'mp4' : 'jpg'}`;
+  const up = await db.storage.from('assistant-media').upload(path, new Uint8Array(await res.arrayBuffer()), { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true });
+  if (up.error) throw new Error(up.error.message);
+  const url = db.storage.from('assistant-media').getPublicUrl(path).data.publicUrl;
+  const tags = mn.username ? [mn.username] : [];
+  let tagged = tags.length > 0;
+  const r = await ig.publishStory(cfg, url, kind, tags).catch(async (e) => {
+    if (!tags.length) throw e;
+    tagged = false; // Instagram refused the tag: post it without one rather than not at all
+    return ig.publishStory(cfg, url, kind);
+  });
+  await db.from('assistant_mentions').update({ reshared: true, decided_by: actor, error: null }).eq('id', mn.id);
+  return { ok: true, ig_media_id: r.id, tagged, kind };
+}
+
 interface CommentRow { id: string; ig_comment_id: string; username: string | null; text: string; post_caption: string | null }
 
 /** Thamires drafts a public reply to a comment under one of Drop's posts. */
@@ -672,7 +696,7 @@ Deno.serve(async (req) => {
   // Scheduled daily Story.
   if (req.headers.get('x-cron-secret')) {
     if (req.headers.get('x-cron-secret') !== Deno.env.get('CRON_SECRET')) return new Response('forbidden', { status: 403 });
-    const job = await req.json().catch(() => ({})) as { check?: boolean; test?: string; name?: string; publish_story?: { story_id: string; image_path?: string; image_paths?: string[] }; job?: string; story_id?: string; index?: number; date?: string };
+    const job = await req.json().catch(() => ({})) as { check?: boolean; test?: string; name?: string; publish_story?: { story_id: string; image_path?: string; image_paths?: string[] }; job?: string; story_id?: string; index?: number; date?: string; repost_mention?: string };
     // Heavy single jobs (one Story drawing each), started by Thamires herself.
     if (job.job === 'story_frame') {
       try { return Response.json(await publishFrame(db, String(job.story_id), Number(job.index))); }
@@ -684,6 +708,10 @@ Deno.serve(async (req) => {
         const png = job.job === 'render_frame' ? await renderFrame(db, String(job.story_id), Number(job.index)) : await renderWeek(db, String(job.date));
         return Response.json({ png: `data:image/png;base64,${encodeBase64(png)}` });
       } catch (e) { return Response.json({ error: (e as Error).message }); }
+    }
+    if (job.repost_mention) { // repost a tagged Story (developer, cron secret only)
+      try { return Response.json(await repostMention(db, String(job.repost_mention), null)); }
+      catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
     }
     if (job.publish_story) { // publish already rendered Story images (developer, cron secret only)
       const { story_id, image_path, image_paths } = job.publish_story;
@@ -775,6 +803,8 @@ Deno.serve(async (req) => {
         }
         return json(req, { ok: true });
       }
+      case 'mention_repost':
+        return json(req, await repostMention(db, String(body.mention_id), actor));
       case 'mention_skip':
         await db.from('assistant_mentions').update({ reply_status: 'skipped', decided_by: actor }).eq('id', String(body.mention_id));
         return json(req, { ok: true });

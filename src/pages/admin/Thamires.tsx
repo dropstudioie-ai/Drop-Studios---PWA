@@ -157,6 +157,7 @@ function Tags({ list, onDone }: { list: ThMention[]; onDone: () => void }) {
             ) : <p className="mt-1 text-sm">{m.reply_status === 'sent' ? '✓ Thanked' : m.reply_status === 'failed' ? `Not sent: ${m.error}` : m.reply_status === 'skipped' ? 'Skipped' : 'Preparing a thank-you…'}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
               {m.permalink && <a className="font-semibold text-brand-700" href={m.permalink} target="_blank" rel="noreferrer">Open on Instagram ↗</a>}
+              {m.kind === 'story' && !m.reshared && m.media_url && <button className="btn-outline btn-sm" onClick={async () => { try { const r = await thamires.mentionRepost(m.id); toast(r.tagged ? `Reposted to our Story, tagging @${m.username}` : 'Reposted to our Story'); onDone(); } catch (e) { toast((e as Error).message, 'error'); } }}>Repost to our Story</button>}
               {m.kind === 'story' && <label className="flex items-center gap-1"><input type="checkbox" checked={m.reshared} onChange={(e) => void thamires.reshared(m.id, e.target.checked).then(onDone)} />Reshared to our Story (do this in the Instagram app)</label>}
             </div>
           </div>

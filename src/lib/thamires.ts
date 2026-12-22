@@ -42,6 +42,7 @@ export const thamires = {
   threadStatus: (threadId: string, status: string) => call({ action: 'thread_status', thread_id: threadId, status }),
   mentionSend: (id: string, text: string) => call({ action: 'mention_send', mention_id: id, text }),
   mentionSkip: (id: string) => call({ action: 'mention_skip', mention_id: id }),
+  mentionRepost: (id: string) => call({ action: 'mention_repost', mention_id: id }) as Promise<{ ok: boolean; tagged: boolean }>,
   reshared: async (id: string, done: boolean) => { const r = await supabase.rpc('assistant_mark_reshared', { p_mention_id: id, p_done: done }); if (r.error) throw new Error(r.error.message); },
   prepareStory: () => call({ action: 'story_prepare' }),
   /** Upload one image per class and publish them as Stories, in order. */
