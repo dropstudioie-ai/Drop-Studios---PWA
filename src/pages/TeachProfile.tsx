@@ -38,6 +38,7 @@ function Editor({ profile, onSaved }: { profile: TeachingProfile; onSaved: () =>
         : <p className="mt-3 rounded-xl bg-success/10 p-3 text-sm font-semibold text-success">All done, thank you! You can come back and update it any time.</p>}
 
       <Holidays />
+      <WhatsappGroups profile={profile} />
       <BioForm profile={profile} onSaved={onSaved} />
       {profile.styles.map((s) => <StyleForm key={s.id} style={s} onSaved={onSaved} />)}
     </div>
@@ -80,6 +81,43 @@ function Holidays() {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** Each instructor adds the WhatsApp group for each class they teach; members see a Join button on the class page. */
+function WhatsappGroups({ profile }: { profile: TeachingProfile }) {
+  const toast = useToast();
+  const mine = useAsync(() => classPages.myWhatsappGroups(), []);
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { if (mine.data) setLinks(Object.fromEntries(mine.data.map((g) => [g.style_id, g.url]))); }, [mine.data]);
+  const missing = profile.styles.filter((s) => !mine.data?.some((g) => g.style_id === s.id));
+  async function save(styleId: string, name: string) {
+    setBusy(styleId);
+    try { await classPages.saveWhatsappGroup(styleId, links[styleId] ?? ''); toast(links[styleId] ? `${name} WhatsApp group saved 💬` : `${name} WhatsApp group removed`); mine.reload(); }
+    catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  }
+  if (!profile.styles.length) return null;
+  return (
+    <section id="whatsapp" className="card mt-6 scroll-mt-20 p-5" aria-labelledby="wa-h">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="wa-h" className="text-xl font-black">💬 Your class WhatsApp group</h2>
+        {mine.data && (missing.length ? <span className="chip bg-accent-50 text-accent-600">To do</span> : <span className="chip bg-success/10 text-success">✓ Saved</span>)}
+      </div>
+      <p className="mt-1 text-sm text-ink-soft">Add your group's invite link and members get a <strong>Join the WhatsApp group</strong> button on the class page. Only signed-in adult members see it, never the public website. In WhatsApp: open the group → <strong>Invite via link</strong> → <strong>Copy link</strong>.</p>
+      {mine.error ? <ErrorNotice error={mine.error} onRetry={mine.reload} /> : (
+        <div className="mt-3 space-y-3">
+          {profile.styles.map((s) => (
+            <Field key={s.id} label={`${s.name} group link`}>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input className="input flex-1" inputMode="url" placeholder="https://chat.whatsapp.com/…" value={links[s.id] ?? ''} onChange={(e) => setLinks({ ...links, [s.id]: e.target.value })} />
+                <button className="btn-primary" disabled={busy === s.id} onClick={() => void save(s.id, s.name)}>{busy === s.id ? <Spinner /> : 'Save'}</button>
+              </div>
+            </Field>
+          ))}
+        </div>
       )}
     </section>
   );

@@ -27,6 +27,9 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
 export const classPages = {
   page: (slug: string) => rpc<ClassPageData | null>('class_page', { p_slug: slug }),
   mine: () => rpc<TeachingProfile | null>('my_teaching_profile'),
+  whatsappGroups: (slug: string) => rpc<{ instructor: string; url: string }[]>('class_whatsapp_groups', { p_slug: slug }),
+  myWhatsappGroups: () => rpc<{ style_id: string; url: string }[]>('my_whatsapp_groups'),
+  saveWhatsappGroup: (styleId: string, url: string) => rpc<void>('save_my_whatsapp_group', { p_style_id: styleId, p_url: url }),
   saveBio: (bio: string, instagram: string) => rpc<void>('save_my_bio', { p_bio: bio, p_instagram: instagram || null }),
   saveStyle: (styleId: string, d: StyleDetails) => rpc<void>('save_style_details', {
     p_style_id: styleId, p_description: d.description ?? '', p_level: d.level, p_what_to_wear: d.what_to_wear,
