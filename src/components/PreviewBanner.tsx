@@ -5,9 +5,19 @@ import { MemberViewPicker } from './MemberViewPicker';
 
 /** Shown while an admin previews the app as a member or a visitor. */
 export function PreviewBanner() {
-  const { preview, setPreview, viewAs } = useAuth();
+  const { preview, setPreview, viewAs, teachView, setTeachView } = useAuth();
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
+  if (teachView) {
+    return (
+      <div className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-white">
+        <div className="container-page flex flex-wrap items-center justify-between gap-2 py-2 text-sm font-semibold">
+          <span>🎓 Instructor view: you’re seeing the app as an instructor. Everything works as normal.</span>
+          <button className="rounded-full bg-white px-3 py-1 text-ink" onClick={() => { setTeachView(false); navigate('/admin'); }}>Back to admin</button>
+        </div>
+      </div>
+    );
+  }
   if (!preview) return null;
   const who = preview === 'visitor' ? 'a visitor (not logged in)' : viewAs ? `${viewAs.name} (logged in)` : 'a member';
   return (

@@ -25,7 +25,7 @@ const TABS = [
 ] as const;
 
 export default function AdminLayout() {
-  const { setPreview, canViewFinance } = useAuth();
+  const { setPreview, canViewFinance, myInstructorId, setTeachView } = useAuth();
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
   const view = (m: 'member' | 'visitor') => { setPreview(m); navigate('/'); };
@@ -33,7 +33,8 @@ export default function AdminLayout() {
     <div className="container-page py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-black">Studio admin</h1>
-        <span className="flex gap-2">
+        <span className="flex flex-wrap gap-2">
+          {myInstructorId && <button className="btn-outline btn-sm" onClick={() => { setTeachView(true); navigate('/teach'); }}>🎓 Instructor view</button>}
           <button className="btn-outline btn-sm" onClick={() => setPicking(true)}>👀 Members view</button>
           <button className="btn-outline btn-sm" onClick={() => view('visitor')}>👀 Non-members view</button>
         </span>

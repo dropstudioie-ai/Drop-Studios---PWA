@@ -25,7 +25,7 @@ export default function Teach() {
 }
 
 function TeachClasses() {
-  const { profile, isAdmin } = useAuth();
+  const { profile, isAdmin, teachView, myInstructorId, setTeachView } = useAuth();
   const today = localDateKey(new Date());
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const [weeksBack, setWeeksBack] = useState(0);
@@ -39,7 +39,8 @@ function TeachClasses() {
   const [qrFor, setQrFor] = useState<string | null>(null);
 
   const byDay = new Map<string, StaffSession[]>();
-  const list0 = (sessions.data ?? []).filter((s) => tab === 'upcoming' || new Date(s.starts_at).getTime() < Date.now());
+  // Admins load every class; in instructor view keep only the ones they teach.
+  const list0 = (sessions.data ?? []).filter((s) => (!teachView || s.instructor_id === myInstructorId) && (tab === 'upcoming' || new Date(s.starts_at).getTime() < Date.now()));
   for (const s of tab === 'past' ? [...list0].reverse() : list0) {
     const k = localDateKey(new Date(s.starts_at));
     byDay.set(k, [...(byDay.get(k) ?? []), s]);
@@ -50,7 +51,10 @@ function TeachClasses() {
   return (
     <div className="container-page max-w-3xl py-8">
       <p className="text-sm font-semibold text-muted">Hi {profile?.full_name?.split(' ')[0] || 'there'}</p>
-      <h1 className="text-3xl font-black">{isAdmin ? 'All classes' : 'My classes'}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-black">{isAdmin ? 'All classes' : 'My classes'}</h1>
+        {isAdmin && myInstructorId && <button className="btn-outline btn-sm" onClick={() => setTeachView(true)}>🎓 Switch to my instructor view</button>}
+      </div>
       {!isAdmin && <TeacherRecapCard />}
       <div className="mt-4 inline-flex rounded-full bg-canvas p-1" role="tablist">
         {(['upcoming', 'past'] as const).map((t) => (
