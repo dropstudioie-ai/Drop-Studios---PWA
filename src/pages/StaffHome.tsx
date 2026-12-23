@@ -23,7 +23,7 @@ interface Dashboard {
 
 /** Home screen for admins and instructors: today's classes first, then what matters for their job. */
 export default function StaffHome() {
-  const { profile, isAdmin } = useAuth();
+  const { profile, isAdmin, teachView, myInstructorId } = useAuth();
   const today = localDateKey(new Date());
   const days = isAdmin ? 1 : 7;
   const range = useMemo(() => ({ from: zonedTime(today).toISOString(), to: zonedTime(addDaysToKey(today, days)).toISOString() }), [today, days]);
@@ -32,7 +32,8 @@ export default function StaffHome() {
   const [qrFor, setQrFor] = useState<string | null>(null);
   const first = profile?.full_name?.split(' ')[0] || 'there';
 
-  const list = sessions.data ?? [];
+  // Admins load every class; in instructor view keep only the ones they teach.
+  const list = (sessions.data ?? []).filter((s) => !teachView || s.instructor_id === myInstructorId);
   const now = Date.now();
   const upcoming = list.filter((s) => new Date(s.ends_at).getTime() > now && s.status === 'scheduled');
   const todays = list.filter((s) => localDateKey(new Date(s.starts_at)) === today);

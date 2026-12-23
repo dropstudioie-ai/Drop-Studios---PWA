@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import type { Profile } from '../api/types';
 import { previewMode, setPreviewMode, type PreviewMode } from '../lib/preview';
 import { REAL_HEADER, setViewAsTarget, viewAsTarget, type ViewAsTarget } from '../lib/viewAs';
+import { saveTeachView, teachViewSaved } from '../lib/teachView';
 
 interface AuthState {
   session: Session | null;
@@ -22,6 +23,11 @@ interface AuthState {
   viewAsMember: (t: ViewAsTarget) => void;
   /** The real role, even while previewing. */
   realAdmin: boolean;
+  /** The signed-in person's own instructor profile, if they teach (also for admins). */
+  myInstructorId: string | null;
+  /** An admin who teaches is using the app as an instructor (fully working, admin screens hidden). */
+  teachView: boolean;
+  setTeachView: (on: boolean) => void;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -33,15 +39,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [preview, setPreviewState] = useState<PreviewMode>(previewMode());
+  const [teachViewOn, setTeachViewOn] = useState(teachViewSaved());
+  const [myInstructorId, setMyInstructorId] = useState<string | null>(null);
 
   const loadProfile = useCallback(async (userId: string | undefined) => {
     if (!userId) {
       setProfile(null);
+      setMyInstructorId(null);
       return;
     }
     // Always the admin's own profile, even while viewing as a member.
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).setHeader(REAL_HEADER, '1').maybeSingle();
     setProfile((data as Profile | null) ?? null);
+    const ins = await supabase.from('instructors').select('id').eq('profile_id', userId).eq('is_active', true).setHeader(REAL_HEADER, '1').limit(1).maybeSingle();
+    setMyInstructorId((ins.data as { id: string } | null)?.id ?? null);
   }, []);
   const [viewAs, setViewAs] = useState<ViewAsTarget | null>(viewAsTarget());
   const [memberProfile, setMemberProfile] = useState<Profile | null>(null);
@@ -73,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const realAdmin = profile?.role === 'admin';
   const pv: PreviewMode = realAdmin ? preview : null;
+  const tv = realAdmin && !pv && teachViewOn && Boolean(myInstructorId);
   const asMember = pv === 'member' && viewAs && memberProfile ? { viewAs, memberProfile } : null;
   const value = useMemo<AuthState>(() => ({
     session: pv === 'visitor' ? null
@@ -80,23 +92,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       : session,
     profile: pv === 'visitor' ? null
       : asMember ? asMember.memberProfile
-      : pv === 'member' && profile ? { ...profile, role: 'customer' } : profile,
+      : pv === 'member' && profile ? { ...profile, role: 'customer' }
+      : tv && profile ? { ...profile, role: 'instructor' } : profile,
     loading,
-    isAdmin: !pv && profile?.role === 'admin',
+    isAdmin: !pv && !tv && profile?.role === 'admin',
     isStaff: !pv && (profile?.role === 'admin' || profile?.role === 'instructor'),
-    canViewFinance: !pv && profile?.role === 'admin' && profile?.finance_access !== false,
+    canViewFinance: !pv && !tv && profile?.role === 'admin' && profile?.finance_access !== false,
     preview: pv,
     realAdmin,
+    myInstructorId,
+    teachView: tv,
+    setTeachView: (on: boolean) => { saveTeachView(on); setTeachViewOn(on); },
     setPreview: (m: PreviewMode) => { setPreviewMode(m); setPreviewState(m); setViewAs(viewAsTarget()); },
     viewAs: pv === 'member' ? viewAs : null,
     viewAsMember: (t: ViewAsTarget) => { setPreviewMode('member'); setViewAsTarget(t); setPreviewState('member'); setViewAs(t); },
     refreshProfile: () => loadProfile(session?.user.id),
     signOut: async () => {
-      setPreviewMode(null); setPreviewState(null); setViewAs(null);
+      setPreviewMode(null); setPreviewState(null); setViewAs(null); saveTeachView(false); setTeachViewOn(false);
       await supabase.auth.signOut();
       setProfile(null);
     },
-  }), [session, profile, loading, loadProfile, pv, realAdmin, viewAs, memberProfile]);
+  }), [session, profile, loading, loadProfile, pv, realAdmin, viewAs, memberProfile, tv, myInstructorId]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
