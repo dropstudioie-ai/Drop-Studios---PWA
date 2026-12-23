@@ -4,16 +4,13 @@ import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 import { unwrap } from '../api';
 import { uploadProfilePhoto } from '../lib/avatar';
-import type { MySurvey } from '../lib/survey';
-import { SurveyDialog } from './SurveyPrompt';
 import { Spinner, useToast } from './ui';
 
-interface Welcome { plan_name: string; classes: number; unlimited: boolean; expires_at: string; has_photo: boolean; survey: MySurvey | null; rated: boolean }
-export const WELCOME_PENDING = 'drop.welcome.pending';
+interface Welcome { plan_name: string; classes: number; unlimited: boolean; expires_at: string; has_photo: boolean; rated: boolean }
 const LATER = 'drop.welcome.later';
 const QUIET = ['/checkin', '/checkout'];
 
-/** Members moved from the old app: a short checklist (photo, survey, rate the new app) each visit until it's done. */
+/** Members moved from the old app: a short checklist (photo, rate the new app) each visit until it's done. */
 export function WelcomePrompt() {
   const { session, isStaff, refreshProfile } = useAuth();
   const uid = session?.user.id;
@@ -21,7 +18,6 @@ export function WelcomePrompt() {
   const toast = useToast();
   const [w, setW] = useState<Welcome | null>(null);
   const [open, setOpen] = useState(false);
-  const [surveying, setSurveying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
@@ -38,17 +34,13 @@ export function WelcomePrompt() {
     let live = true;
     load().then((r) => {
       if (!live || !r) return;
-      try { sessionStorage.setItem(WELCOME_PENDING, '1'); } catch { /* storage unavailable */ }   // the survey is asked here, not separately
       setOpen(true);
     }).catch(() => {});
     return () => { live = false; };
   }, [uid, isStaff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open || !w || QUIET.some((p) => pathname.startsWith(p))) return null;
-  if (surveying && w.survey) {
-    return <SurveyDialog survey={w.survey} userId={uid!} onClose={() => { setSurveying(false); void load(); }} />;
-  }
-  const allDone = w.has_photo && !w.survey && w.rated;
+  const allDone = w.has_photo && w.rated;
   const close = async (done: boolean) => {
     if (done) await supabase.rpc('welcome_done').then(() => {}, () => {});
     else try { sessionStorage.setItem(LATER, '1'); } catch { /* storage unavailable */ }
@@ -81,17 +73,14 @@ export function WelcomePrompt() {
       <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <p className="text-4xl">💛</p>
         <h2 id="wl-h" className="mt-2 text-2xl font-black">Welcome to the new Drop app!</h2>
-        <p className="mt-2 text-ink-soft">Your membership is here: <strong>{w.unlimited ? 'unlimited classes' : `${w.classes} ${w.classes === 1 ? 'class' : 'classes'}`}</strong>, for any class, until <strong>{until}</strong>. Three quick things, please:</p>
+        <p className="mt-2 text-ink-soft">Your membership is here: <strong>{w.unlimited ? 'unlimited classes' : `${w.classes} ${w.classes === 1 ? 'class' : 'classes'}`}</strong>, for any class, until <strong>{until}</strong>. Two quick things, please:</p>
         <ol className="mt-4 space-y-2">
           <Step done={w.has_photo} n={1} title="📸 Add your profile photo">
             <p className="text-sm text-ink-soft">So we can welcome you at the door. You need it to book.</p>
             <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => void photo(e.target.files?.[0])} />
             <button className="btn-accent btn-sm mt-2" disabled={busy} onClick={() => file.current?.click()}>{busy ? <Spinner className="h-4 w-4" /> : 'Add photo'}</button>
           </Step>
-          <Step done={!w.survey} n={2} title="🎄 10-second December survey">
-            <button className="btn-primary btn-sm" onClick={() => setSurveying(true)}>Answer now</button>
-          </Step>
-          <Step done={w.rated} n={3} title="⭐ What do you think of the new app?">
+          <Step done={w.rated} n={2} title="⭐ What do you think of the new app?">
             <div className="flex gap-1" role="radiogroup" aria-label="Rating">
               {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${n} stars`} className={`text-3xl ${n <= stars ? '' : 'opacity-30 grayscale'}`} onClick={() => setStars(n)}>⭐</button>)}
             </div>

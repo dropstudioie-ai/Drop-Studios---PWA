@@ -7,7 +7,6 @@ import { InstallPrompt, OfflineBanner, UpdatePrompt, isStandalone } from './pwa'
 import { OutOfClassesPrompt } from './OutOfClasses';
 import { NotificationsPrompt } from './NotificationsPrompt';
 import { ProfileRequestPrompt } from './ProfileRequestPrompt';
-import { SurveyPrompt } from './SurveyPrompt';
 import { AdminApprovalsPrompt } from './AdminApprovalsPrompt';
 import { PauseNudge } from './PauseNudge';
 import { WelcomePrompt } from './WelcomePrompt';
@@ -38,7 +37,6 @@ export function Layout() {
       <ProfileRequestPrompt />
       {!isStaff && <WelcomePrompt />}
       {!isStaff && <PauseNudge />}
-      {!isStaff && <SurveyPrompt />}
       {isAdmin && <AdminApprovalsPrompt />}
       <OfflineBanner />
       <header className="sticky top-0 z-30 border-b border-line bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur">
