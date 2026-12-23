@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { addDaysToKey, fmt, formatKey, localDateKey, zonedTime } from '../domain/time';
 import { StaffRoster } from '../components/StaffRoster';
 import { BirthdayCard } from '../components/BirthdayCard';
+import { TeacherRecapCard } from '../components/TeacherRecapCard';
 import { EmptyState, ErrorNotice, PageSpinner } from '../components/ui';
 
 /** Instructor view: the classes I teach in the next two weeks, with numbers and highlights. */
@@ -50,6 +51,7 @@ function TeachClasses() {
     <div className="container-page max-w-3xl py-8">
       <p className="text-sm font-semibold text-muted">Hi {profile?.full_name?.split(' ')[0] || 'there'}</p>
       <h1 className="text-3xl font-black">{isAdmin ? 'All classes' : 'My classes'}</h1>
+      {!isAdmin && <TeacherRecapCard />}
       <div className="mt-4 inline-flex rounded-full bg-canvas p-1" role="tablist">
         {(['upcoming', 'past'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setWeeksBack(0); }}
