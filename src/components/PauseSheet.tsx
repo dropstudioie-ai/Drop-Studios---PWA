@@ -9,7 +9,7 @@ import { ErrorNotice, Field, Notice, Sheet, Spinner } from './ui';
 
 export function PauseSheet({ membership, allowance, onClose, onDone, adminOverride = false, initialStart, initialEnd, initialReason, minStart }: {
   membership: Membership;
-  /** Prefilled dates (e.g. from the December survey). */
+  /** Prefilled dates. */
   initialStart?: string;
   initialEnd?: string;
   initialReason?: string;
