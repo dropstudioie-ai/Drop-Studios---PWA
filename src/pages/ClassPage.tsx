@@ -8,6 +8,7 @@ import { formatPrice } from '../domain/money';
 import { classesLabel } from '../domain/plans';
 import { STUDIO } from '../config/studio';
 import { ErrorNotice, PageSpinner } from '../components/ui';
+import { useAuth } from '../auth/AuthProvider';
 
 const DEFAULT_TITLE = 'Drop Studios — Dance & Fitness, Dublin';
 
@@ -19,6 +20,8 @@ export default function ClassPage() {
   const plans = useAsync(() => api.plans(), []);
   const intro = plans.data?.find((p) => p.first_time_only);
   const page = data.data;
+  const { session } = useAuth();
+  const groups = useAsync(async () => (session ? classPages.whatsappGroups(slug) : []), [slug, session?.user.id]);
 
   useEffect(() => {
     if (!page) return;
@@ -133,6 +136,20 @@ export default function ClassPage() {
             <Link to={`/timetable?style=${s.slug}`} className="btn-primary mt-4 w-full">See dates and book</Link>
             <p className="mt-3 text-xs text-muted">{STUDIO.address}. Free cancellation up to 30 minutes before class.</p>
           </section>
+
+          {!!groups.data?.length && (
+            <section className="card border-2 border-[#25D366]/40 p-5" aria-labelledby="wa-h">
+              <h2 id="wa-h" className="text-xl font-black">💬 Join the class WhatsApp</h2>
+              <p className="mt-1 text-sm text-ink-soft">Class news, videos of the choreography and the {s.name} crew.</p>
+              <div className="mt-3 space-y-2">
+                {groups.data.map((g) => (
+                  <a key={g.url} href={g.url} target="_blank" rel="noreferrer" className="btn w-full bg-[#25D366] font-bold text-white hover:bg-[#1ebe5b]">
+                    {groups.data!.length > 1 ? `Join ${g.instructor}'s ${s.name} group` : `Join the ${s.name} group`}
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
 
           {styles.data && styles.data.length > 1 && (
             <nav aria-label="Other classes" className="card p-5">

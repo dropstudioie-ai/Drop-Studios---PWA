@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   title_required: 'Give it a name.',
   artwork_not_uploaded: 'The artwork upload didn’t finish. Please try again.',
   not_instructor: 'Only instructors can do that.',
+  invalid_whatsapp_link: 'That isn\'t a WhatsApp group invite link. In WhatsApp, open the group → Invite via link → Copy link. It starts with https://chat.whatsapp.com/',
   not_your_class: 'You can only describe the classes you teach.',
   bio_too_short: 'Please write a little more about yourself (at least 2 sentences).',
   description_too_short: 'Please describe the class in at least 2 sentences.',
