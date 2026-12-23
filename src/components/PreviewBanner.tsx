@@ -2,12 +2,28 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { MemberViewPicker } from './MemberViewPicker';
+import { InstructorViewPicker } from './InstructorViewPicker';
 
 /** Shown while an admin previews the app as a member or a visitor. */
 export function PreviewBanner() {
   const { preview, setPreview, viewAs, teachView, setTeachView } = useAuth();
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
+  const [pickingIns, setPickingIns] = useState(false);
+  if (preview === 'instructor') {
+    return (
+      <div className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-white">
+        <div className="container-page flex flex-wrap items-center justify-between gap-2 py-2 text-sm font-semibold">
+          <span>🎓 You’re viewing the app as {viewAs?.name ?? 'an instructor'} (instructor). Read-only: nothing can be changed.</span>
+          <span className="flex flex-wrap gap-2">
+            <button className="rounded-full border-2 border-white/40 px-3 py-1" onClick={() => setPickingIns(true)}>Change instructor</button>
+            <button className="rounded-full bg-white px-3 py-1 text-ink" onClick={() => { setPreview(null); navigate('/admin'); }}>Back to admin</button>
+          </span>
+        </div>
+        {pickingIns && <InstructorViewPicker onClose={() => setPickingIns(false)} />}
+      </div>
+    );
+  }
   if (teachView) {
     return (
       <div className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-white">
