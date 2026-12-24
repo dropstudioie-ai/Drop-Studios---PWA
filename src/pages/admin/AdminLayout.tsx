@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { MemberViewPicker } from '../../components/MemberViewPicker';
+import { InstructorViewPicker } from '../../components/InstructorViewPicker';
 
 // Ordered by how often the team uses each section (audit log, Dec 2026): daily work first, setup last.
 const TABS = [
@@ -25,16 +26,17 @@ const TABS = [
 ] as const;
 
 export default function AdminLayout() {
-  const { setPreview, canViewFinance, myInstructorId, setTeachView } = useAuth();
+  const { setPreview, canViewFinance } = useAuth();
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
+  const [pickingIns, setPickingIns] = useState(false);
   const view = (m: 'member' | 'visitor') => { setPreview(m); navigate('/'); };
   return (
     <div className="container-page py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-black">Studio admin</h1>
         <span className="flex flex-wrap gap-2">
-          {myInstructorId && <button className="btn-outline btn-sm" onClick={() => { setTeachView(true); navigate('/teach'); }}>🎓 Instructor view</button>}
+          <button className="btn-outline btn-sm" onClick={() => setPickingIns(true)}>🎓 Instructor view</button>
           <button className="btn-outline btn-sm" onClick={() => setPicking(true)}>👀 Members view</button>
           <button className="btn-outline btn-sm" onClick={() => view('visitor')}>👀 Non-members view</button>
         </span>
@@ -49,6 +51,7 @@ export default function AdminLayout() {
       </nav>
       <div className="mt-6"><Outlet /></div>
       {picking && <MemberViewPicker onClose={() => setPicking(false)} />}
+      {pickingIns && <InstructorViewPicker onClose={() => setPickingIns(false)} />}
     </div>
   );
 }

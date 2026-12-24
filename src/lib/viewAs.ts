@@ -1,5 +1,5 @@
 /** The member an admin is viewing the app as ("Members view"). No imports: the Supabase client reads it. */
-export interface ViewAsTarget { id: string; name: string; email: string | null }
+export interface ViewAsTarget { id: string; name: string; email: string | null; /** Set when viewing as an instructor. */ instructorId?: string }
 const KEY = 'drop.viewAs';
 let target: ViewAsTarget | null = (() => {
   try { const v = sessionStorage.getItem(KEY); return v ? (JSON.parse(v) as ViewAsTarget) : null; } catch { return null; }

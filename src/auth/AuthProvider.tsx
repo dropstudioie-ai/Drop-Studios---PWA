@@ -21,6 +21,8 @@ interface AuthState {
   viewAs: ViewAsTarget | null;
   /** Start viewing the app exactly as this member sees it (read-only). */
   viewAsMember: (t: ViewAsTarget) => void;
+  /** Start viewing the app exactly as this instructor sees it (read-only). */
+  viewAsInstructor: (t: ViewAsTarget) => void;
   /** The real role, even while previewing. */
   realAdmin: boolean;
   /** The signed-in person's own instructor profile, if they teach (also for admins). */
@@ -85,27 +87,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const realAdmin = profile?.role === 'admin';
   const pv: PreviewMode = realAdmin ? preview : null;
   const tv = realAdmin && !pv && teachViewOn && Boolean(myInstructorId);
-  const asMember = pv === 'member' && viewAs && memberProfile ? { viewAs, memberProfile } : null;
+  const asMember = (pv === 'member' || pv === 'instructor') && viewAs && memberProfile ? { viewAs, memberProfile } : null;
+  const asInstructor = pv === 'instructor' && Boolean(viewAs?.instructorId);
   const value = useMemo<AuthState>(() => ({
     session: pv === 'visitor' ? null
       : asMember && session ? { ...session, user: { ...session.user, id: asMember.viewAs.id, email: asMember.viewAs.email ?? undefined } }
       : session,
     profile: pv === 'visitor' ? null
-      : asMember ? asMember.memberProfile
+      : asMember ? (pv === 'instructor' ? { ...asMember.memberProfile, role: 'instructor' } : asMember.memberProfile)
       : pv === 'member' && profile ? { ...profile, role: 'customer' }
       : tv && profile ? { ...profile, role: 'instructor' } : profile,
     loading,
     isAdmin: !pv && !tv && profile?.role === 'admin',
-    isStaff: !pv && (profile?.role === 'admin' || profile?.role === 'instructor'),
+    isStaff: asInstructor || (!pv && (profile?.role === 'admin' || profile?.role === 'instructor')),
     canViewFinance: !pv && !tv && profile?.role === 'admin' && profile?.finance_access !== false,
     preview: pv,
     realAdmin,
-    myInstructorId,
-    teachView: tv,
+    myInstructorId: asInstructor ? viewAs!.instructorId! : myInstructorId,
+    teachView: tv || asInstructor,
     setTeachView: (on: boolean) => { saveTeachView(on); setTeachViewOn(on); },
     setPreview: (m: PreviewMode) => { setPreviewMode(m); setPreviewState(m); setViewAs(viewAsTarget()); },
-    viewAs: pv === 'member' ? viewAs : null,
+    viewAs: pv === 'member' || pv === 'instructor' ? viewAs : null,
     viewAsMember: (t: ViewAsTarget) => { setPreviewMode('member'); setViewAsTarget(t); setPreviewState('member'); setViewAs(t); },
+    viewAsInstructor: (t: ViewAsTarget) => { setPreviewMode('instructor'); setViewAsTarget(t); setPreviewState('instructor'); setViewAs(t); },
     refreshProfile: () => loadProfile(session?.user.id),
     signOut: async () => {
       setPreviewMode(null); setPreviewState(null); setViewAs(null); saveTeachView(false); setTeachViewOn(false);
