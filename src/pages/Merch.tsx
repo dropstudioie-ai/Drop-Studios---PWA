@@ -5,7 +5,7 @@ import { formatPrice } from '../domain/money';
 import { useAuth } from '../auth/AuthProvider';
 import {
   CATEGORIES, DELIVERY, FREE_DELIVERY_FROM_CENTS, IRISH_COUNTIES, PRODUCTS, defaultSelection, describeSelection, figureImage,
-  isEircode, missingChoice, unitPrice, type MerchCategory, type MerchProduct, type Selection,
+  isEircode, missingChoice, stockLeft, unitPrice, type MerchCategory, type MerchProduct, type Selection,
 } from '../config/merch';
 
 interface BagLine { key: string; product: MerchProduct; sel: Selection; qty: number }
@@ -33,19 +33,19 @@ function ProductArt({ product, sel, className = '' }: { product: MerchProduct; s
             <rect x="159" y="114" width="25" height="6" fill="#ff7a00" transform="rotate(-4 172 117)" />
             <path d="M74 138 L126 138 L130 162 L70 162 Z" fill="none" stroke="#2a2a2e" strokeWidth="2" />
           </>
+        ) : product.art === 'slim-tee' ? (
+          <path d="M76 38 Q100 50 124 38 L158 52 L152 78 L136 74 Q132 110 138 160 L62 160 Q68 110 64 74 L48 78 L42 52 Z" fill={body} stroke={white ? '#d6d6d6' : '#000'} strokeWidth="1.5" />
         ) : (
-          <>
-            <path d="M72 30 Q100 44 128 30 L172 50 L160 86 L142 80 L142 180 L58 180 L58 80 L40 86 L28 50 Z" fill={body} stroke={white ? '#d6d6d6' : '#000'} strokeWidth="1.5" />
-            <path d="M72 30 Q100 44 128 30" fill="none" stroke="#ff7a00" strokeWidth="4" />
-          </>
+          <path d="M74 28 Q100 40 126 28 L174 50 L162 90 L144 84 L144 182 L56 182 L56 84 L38 90 L26 50 Z" fill={body} stroke={white ? '#d6d6d6' : '#000'} strokeWidth="1.5" />
         )}
-        {name ? (
+        {hoodie ? (name ? (
           <>
             <text x="100" y="98" textAnchor="middle" fontFamily="Archivo, sans-serif" fontWeight="900" fontSize={name.length > 8 ? 15 : 19} fill="#ff7a00">{name}</text>
-            <image href={white ? '/brand/drop-logo-black.svg' : '/brand/drop-logo-white.svg'} x="82" y="106" width="36" height="14" />
+            <image href="/brand/drop-logo-white.svg" x="82" y="106" width="36" height="14" />
             <text x="100" y="196" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="700" fontSize="9" fill="#646b80">BACK</text>
           </>
-        ) : <image href={white ? '/brand/drop-logo-black.svg' : '/brand/drop-logo-white.svg'} x="70" y={hoodie ? 70 : 68} width="60" height="24" />}
+        ) : <image href="/brand/drop-logo-white.svg" x="70" y="70" width="60" height="24" />)
+          : <image href="/brand/drop-icon-black.svg" x={product.art === 'slim-tee' ? 89 : 110} y={product.art === 'slim-tee' ? 60 : 56} width="22" height="22" />}
       </svg>
     </div>
   );
@@ -62,9 +62,17 @@ function OptionPicker({ product, sel, onChange }: { product: MerchProduct; sel: 
               <div className={`flex flex-wrap gap-2 ${o.values.some((v) => v.hint) ? 'grid grid-cols-2' : ''}`}>
                 {o.values.map((v) => {
                   const on = sel[o.id] === v.value;
+                  const left = o.id === 'size' ? stockLeft(product, sel, v.value) : null;
+                  const pick = () => {
+                    const next = { ...sel, [o.id]: v.value };
+                    // A new colour can leave the chosen size sold out: clear it.
+                    if (o.id === 'colour' && next.size && stockLeft(product, next) === 0) delete next.size;
+                    onChange(next);
+                  };
                   return (
-                    <button key={v.value} type="button" onClick={() => onChange({ ...sel, [o.id]: v.value })} aria-pressed={on}
-                      className={`min-h-11 min-w-12 rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold transition ${on ? 'border-accent-500 bg-accent-50 text-ink' : 'border-line bg-white text-ink-soft hover:border-ink/30'}`}>
+                    <button key={v.value} type="button" onClick={pick} aria-pressed={on} disabled={left === 0}
+                      title={left === 0 ? 'Sold out' : left !== null && left <= 3 ? `Only ${left} left` : undefined}
+                      className={`relative min-h-11 min-w-12 rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:border-dashed disabled:bg-canvas disabled:text-muted/60 disabled:line-through ${on ? 'border-accent-500 bg-accent-50 text-ink' : 'border-line bg-white text-ink-soft hover:border-ink/30'}`}>
                       <span className="flex items-center justify-between gap-2">
                         <span>{v.label}</span>
                         {v.extraCents ? <span className="text-xs font-bold text-accent-600">+{eur(v.extraCents)}</span> : null}
@@ -74,6 +82,11 @@ function OptionPicker({ product, sel, onChange }: { product: MerchProduct; sel: 
                   );
                 })}
               </div>
+              {o.id === 'size' && product.stock && (() => {
+                const left = sel.size ? stockLeft(product, sel) : null;
+                const any = o.values.some((v) => (stockLeft(product, sel, v.value) ?? 0) > 0);
+                return <p className="mt-1.5 text-xs font-semibold text-muted">{!sel.colour ? '' : !any ? 'Sold out in this colour. Try another one.' : left ? (left <= 3 ? `🔥 Only ${left} left in ${sel.size}` : `✓ In stock, ready to collect`) : 'Crossed-out sizes are sold out.'}</p>;
+              })()}
             </fieldset>
           );
         }
@@ -98,11 +111,14 @@ function OptionPicker({ product, sel, onChange }: { product: MerchProduct; sel: 
   );
 }
 
-function ProductSheet({ product, onClose, onAdd }: { product: MerchProduct; onClose: () => void; onAdd: (sel: Selection, qty: number) => void }) {
+function ProductSheet({ product, inBag, onClose, onAdd }: { product: MerchProduct; inBag: (sel: Selection) => number; onClose: () => void; onAdd: (sel: Selection, qty: number) => void }) {
   const [sel, setSel] = useState<Selection>(() => defaultSelection(product));
   const [qty, setQty] = useState(1);
-  const missing = missingChoice(product, sel);
+  const left = stockLeft(product, sel);
+  const max = left === null ? 10 : Math.max(0, Math.min(10, left - inBag(sel)));
+  const missing = missingChoice(product, sel) ?? (max === 0 ? 'All in your bag already' : null);
   const price = unitPrice(product, sel);
+  const q = Math.max(1, Math.min(qty, max));
   return (
     <Sheet open onClose={onClose} title={product.name} wide>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -114,12 +130,12 @@ function ProductSheet({ product, onClose, onAdd }: { product: MerchProduct; onCl
           <div className="mt-5"><OptionPicker product={product} sel={sel} onChange={setSel} /></div>
           <div className="mt-5 flex items-center gap-3">
             <div className="flex items-center rounded-xl border border-line">
-              <button type="button" className="h-12 w-11 text-xl font-bold text-ink-soft disabled:opacity-30" disabled={qty <= 1} onClick={() => setQty(qty - 1)} aria-label="One less">−</button>
-              <span className="w-8 text-center font-bold" aria-live="polite">{qty}</span>
-              <button type="button" className="h-12 w-11 text-xl font-bold text-ink-soft disabled:opacity-30" disabled={qty >= 10} onClick={() => setQty(qty + 1)} aria-label="One more">+</button>
+              <button type="button" className="h-12 w-11 text-xl font-bold text-ink-soft disabled:opacity-30" disabled={q <= 1} onClick={() => setQty(q - 1)} aria-label="One less">−</button>
+              <span className="w-8 text-center font-bold" aria-live="polite">{q}</span>
+              <button type="button" className="h-12 w-11 text-xl font-bold text-ink-soft disabled:opacity-30" disabled={q >= max} onClick={() => setQty(q + 1)} aria-label="One more">+</button>
             </div>
-            <button className="btn-secondary flex-1 font-bold" disabled={!!missing} onClick={() => onAdd(sel, qty)}>
-              {missing ?? `Add to bag · ${eur(price * qty)}`}
+            <button className="btn-secondary flex-1 font-bold" disabled={!!missing} onClick={() => onAdd(sel, q)}>
+              {missing ?? `Add to bag · ${eur(price * q)}`}
             </button>
           </div>
         </div>
@@ -160,7 +176,7 @@ export default function Merch() {
 
   const add = (product: MerchProduct, sel: Selection, qty: number) => {
     const key = `${product.id}|${JSON.stringify(sel)}`;
-    setBag((b) => b.some((l) => l.key === key) ? b.map((l) => l.key === key ? { ...l, qty: Math.min(10, l.qty + qty) } : l) : [...b, { key, product, sel, qty }]);
+    setBag((b) => b.some((l) => l.key === key) ? b.map((l) => l.key === key ? { ...l, qty: Math.min(10, stockLeft(product, sel) ?? 10, l.qty + qty) } : l) : [...b, { key, product, sel, qty }]);
     setOpen(null);
     setJustAdded(product.name);
     window.setTimeout(() => setJustAdded(null), 2500);
@@ -334,7 +350,7 @@ export default function Merch() {
         </div>
       )}
 
-      {open && <ProductSheet product={open} onClose={() => setOpen(null)} onAdd={(sel, qty) => add(open, sel, qty)} />}
+      {open && <ProductSheet product={open} inBag={(sel) => bag.find((l) => l.key === `${open.id}|${JSON.stringify(sel)}`)?.qty ?? 0} onClose={() => setOpen(null)} onAdd={(sel, qty) => add(open, sel, qty)} />}
 
       <Sheet open={bagOpen} onClose={() => setBagOpen(false)} title="Your bag">
         {bag.length === 0 ? <p className="text-muted">Your bag is empty.</p> : (
@@ -350,7 +366,7 @@ export default function Merch() {
                       <div className="flex items-center rounded-lg border border-line">
                         <button className="h-9 w-9 font-bold text-ink-soft" onClick={() => setQty(l.key, l.qty - 1)} aria-label="One less">−</button>
                         <span className="w-6 text-center text-sm font-bold">{l.qty}</span>
-                        <button className="h-9 w-9 font-bold text-ink-soft disabled:opacity-30" disabled={l.qty >= 10} onClick={() => setQty(l.key, l.qty + 1)} aria-label="One more">+</button>
+                        <button className="h-9 w-9 font-bold text-ink-soft disabled:opacity-30" disabled={l.qty >= Math.min(10, stockLeft(l.product, l.sel) ?? 10)} onClick={() => setQty(l.key, l.qty + 1)} aria-label="One more">+</button>
                       </div>
                       <button className="text-sm font-semibold text-muted underline" onClick={() => setQty(l.key, 0)}>Remove</button>
                     </div>
