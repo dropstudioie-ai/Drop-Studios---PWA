@@ -102,6 +102,19 @@ export const PRODUCTS: MerchProduct[] = [
     ],
   },
   {
+    id: 'd-pins', category: 'accessories', name: 'Drop D pins', badge: 'New',
+    image: `${MEDIA}/d-set.jpg`,
+    gallery: [`${MEDIA}/d-set.jpg`, `${MEDIA}/d-pin.jpg`, `${MEDIA}/d-pinback.jpg`, `${MEDIA}/d-lace.jpg`, `${MEDIA}/d-bag.jpg`],
+    blurb: 'The Drop D in white and orange on matte black. Pin it on your jacket, thread it on your sneaker laces or hang it on your bag.',
+    priceCents: 600, madeToOrder: 'Printed to order · ready in about 1 week', options: [
+      { kind: 'choice', id: 'style', label: 'Style', values: [
+        { value: 'pin', label: 'Clothing pin', extraCents: 100, hint: '2.5 cm · two pin backs' },
+        { value: 'lace', label: 'Sneaker charm', hint: '2.2 cm · threads on your laces' },
+        { value: 'bag', label: 'Bag charm', extraCents: 100, hint: '3.2 cm · with split ring' },
+      ] },
+    ],
+  },
+  {
     id: 'charms', category: 'accessories', name: 'Bag & sneaker charm', image: `${MEDIA}/charms.jpg`,
     blurb: 'Clip it on your dance bag or trainers.', priceCents: 800, options: [
       { kind: 'choice', id: 'style', label: 'Style', values: [
