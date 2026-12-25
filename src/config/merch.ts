@@ -15,6 +15,8 @@ export interface MerchProduct {
   blurb: string;
   priceCents: number;
   image?: string;
+  /** More photos, shown in the product sheet. */
+  gallery?: string[];
   /** Drawn in the app instead of a photo (clothing). */
   art?: 'tee' | 'slim-tee' | 'hoodie';
   /** Units on the shelf per "colour|size". Missing means made to order. */
@@ -114,8 +116,16 @@ export const PRODUCTS: MerchProduct[] = [
     ],
   },
   {
-    id: 'phone-stand', category: 'accessories', name: 'Choreo phone stand', image: `${MEDIA}/phonestand.jpg`,
-    blurb: 'Stands your phone on the floor to film your choreo.', priceCents: 1400, options: [],
+    id: 'phone-stand', category: 'accessories', name: 'Folding phone stand', badge: 'New',
+    image: `${MEDIA}/phone-stand.jpg`, gallery: [`${MEDIA}/phone-stand.jpg`, `${MEDIA}/phone-stand-folded.jpg`],
+    blurb: 'Film your choreo from the floor. Folds flat to 9 × 9 × 1.6 cm to slip into your bag. Fits phones with a case.',
+    priceCents: 1500, madeToOrder: 'Printed to order · ready in about 1 week', options: [],
+  },
+  {
+    id: 'mirror-holder', category: 'accessories', name: 'Mirror phone holder', badge: 'New',
+    image: `${MEDIA}/mirror-holder.jpg`,
+    blurb: 'Sticks to the studio mirror with a lever suction cup. Tilts, and turns for portrait or landscape. Fits phones 6.2–8.8 cm wide.',
+    priceCents: 2400, madeToOrder: 'Printed to order · ready in about 1 week', options: [],
   },
   {
     id: 'medal', category: 'keepsakes', name: 'Milestone medal', image: `${MEDIA}/medal.jpg`,

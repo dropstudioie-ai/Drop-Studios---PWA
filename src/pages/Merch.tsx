@@ -114,6 +114,7 @@ function OptionPicker({ product, sel, onChange }: { product: MerchProduct; sel: 
 function ProductSheet({ product, inBag, onClose, onAdd }: { product: MerchProduct; inBag: (sel: Selection) => number; onClose: () => void; onAdd: (sel: Selection, qty: number) => void }) {
   const [sel, setSel] = useState<Selection>(() => defaultSelection(product));
   const [qty, setQty] = useState(1);
+  const [photo, setPhoto] = useState(0);
   const left = stockLeft(product, sel);
   const max = left === null ? 10 : Math.max(0, Math.min(10, left - inBag(sel)));
   const missing = missingChoice(product, sel) ?? (max === 0 ? 'All in your bag already' : null);
@@ -122,7 +123,21 @@ function ProductSheet({ product, inBag, onClose, onAdd }: { product: MerchProduc
   return (
     <Sheet open onClose={onClose} title={product.name} wide>
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-[#f2efea]"><ProductArt product={product} sel={sel} /></div>
+        <div>
+          <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-[#f2efea]">
+            {product.gallery ? <img src={product.gallery[photo]} alt={product.name} className="h-full w-full object-cover" /> : <ProductArt product={product} sel={sel} />}
+          </div>
+          {product.gallery && (
+            <div className="mt-2 flex gap-2">
+              {product.gallery.map((g, i) => (
+                <button key={g} type="button" onClick={() => setPhoto(i)} aria-label={`Photo ${i + 1}`}
+                  className={`h-16 w-14 overflow-hidden rounded-lg border-2 ${photo === i ? 'border-accent-500' : 'border-transparent opacity-70'}`}>
+                  <img src={g} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="flex flex-col">
           <p className="text-ink-soft">{product.blurb}</p>
           <p className="mt-2 font-display text-3xl font-black">{eur(price)}</p>
