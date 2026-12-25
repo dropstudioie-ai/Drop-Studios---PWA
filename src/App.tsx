@@ -25,6 +25,7 @@ const GiftRedeem = lazy(() => import('./pages/Gift').then((m) => ({ default: m.G
 const GiftCardPrint = lazy(() => import('./pages/Gift').then((m) => ({ default: m.GiftCardPrint })));
 const AdminGifts = lazy(() => import('./pages/admin/Gifts'));
 const Rent = lazy(() => import('./pages/Rent'));
+const Merch = lazy(() => import('./pages/Merch'));
 const AdminRentals = lazy(() => import('./pages/admin/Rentals'));
 const AdminFinance = lazy(() => import('./pages/admin/Finance'));
 const AdminWellhub = lazy(() => import('./pages/admin/Wellhub'));
@@ -98,6 +99,7 @@ export default function App() {
                 <Route path="app" element={<GetApp />} />
                 <Route path="gift" element={<GiftShop />} />
                 <Route path="rent" element={<Rent />} />
+                <Route path="merch" element={<RequireAdmin><Merch /></RequireAdmin>} />
                 {GUEST_WORKSHOPS.map((w) => <Route key={w.slug} path={w.slug} element={<GuestWorkshopPage slug={w.slug} />} />)}
                 <Route path="gift/redeem" element={<RequireAuth><GiftRedeem /></RequireAuth>} />
                 <Route path="gift/card/:id" element={<RequireAuth><GiftCardPrint /></RequireAuth>} />

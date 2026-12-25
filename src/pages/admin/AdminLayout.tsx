@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { MemberViewPicker } from '../../components/MemberViewPicker';
@@ -36,6 +36,7 @@ export default function AdminLayout() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-black">Studio admin</h1>
         <span className="flex flex-wrap gap-2">
+          <Link className="btn-outline btn-sm" to="/merch">🛍️ Merch shop (preview)</Link>
           <button className="btn-outline btn-sm" onClick={() => setPickingIns(true)}>🎓 Instructor view</button>
           <button className="btn-outline btn-sm" onClick={() => setPicking(true)}>👀 Members view</button>
           <button className="btn-outline btn-sm" onClick={() => view('visitor')}>👀 Non-members view</button>
