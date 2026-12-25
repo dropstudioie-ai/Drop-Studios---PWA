@@ -16,7 +16,9 @@ export interface MerchProduct {
   priceCents: number;
   image?: string;
   /** Drawn in the app instead of a photo (clothing). */
-  art?: 'tee' | 'hoodie';
+  art?: 'tee' | 'slim-tee' | 'hoodie';
+  /** Units on the shelf per "colour|size". Missing means made to order. */
+  stock?: Record<string, number>;
   badge?: string;
   madeToOrder?: string;
   options: MerchOption[];
@@ -73,12 +75,19 @@ export const PRODUCTS: MerchProduct[] = [
     ] }, GIFT_BOX],
   },
   {
-    id: 'tee', category: 'clothing', name: 'Drop T-shirt', art: 'tee',
-    blurb: 'Soft cotton tee with the Drop logo. Made for class and after.',
-    priceCents: 2500, options: [
+    id: 'tee', category: 'clothing', name: 'Drop T-shirt', art: 'tee', badge: 'In stock',
+    blurb: 'Classic relaxed-fit cotton tee with the Drop D on the chest. Made for class and after.',
+    priceCents: 2500, stock: { 'white|L': 5, 'black|M': 4 }, options: [
       { kind: 'choice', id: 'colour', label: 'Colour', values: [{ value: 'black', label: 'Black' }, { value: 'white', label: 'White' }] },
       { kind: 'choice', id: 'size', label: 'Size', values: SIZES },
-      { kind: 'text', id: 'name', label: 'Your name on the back', placeholder: 'e.g. MARIA', maxLength: 12, extraCents: 500, optional: true },
+    ],
+  },
+  {
+    id: 'slim-tee', category: 'clothing', name: 'Drop Slim T-shirt', art: 'slim-tee', badge: 'In stock',
+    blurb: 'Fitted, slightly cropped tee with the Drop D on the chest. Great with high-waisted joggers.',
+    priceCents: 2500, stock: { 'white|M': 3, 'black|S': 6 }, options: [
+      { kind: 'choice', id: 'colour', label: 'Colour', values: [{ value: 'black', label: 'Black' }, { value: 'white', label: 'White' }] },
+      { kind: 'choice', id: 'size', label: 'Size', values: SIZES },
     ],
   },
   {
@@ -150,6 +159,12 @@ export function unitPrice(p: MerchProduct, sel: Selection): number {
     if (o.kind === 'text' && o.extraCents && sel[o.id]?.trim()) cents += o.extraCents;
   }
   return cents;
+}
+
+/** Units left for this colour and size, or null when the product isn't stock-limited. */
+export function stockLeft(p: MerchProduct, sel: Selection, size = sel.size): number | null {
+  if (!p.stock) return null;
+  return p.stock[`${sel.colour}|${size}`] ?? 0;
 }
 
 export function defaultSelection(p: MerchProduct): Selection {
