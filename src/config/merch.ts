@@ -123,6 +123,32 @@ export const PRODUCTS: MerchProduct[] = [
     ],
   },
   {
+    id: 'shoe-charms', category: 'accessories', name: 'Drop shoe charms', badge: 'New',
+    image: `${MEDIA}/charms-set.jpg`, gallery: [`${MEDIA}/charms-set.jpg`, `${MEDIA}/charms-back.jpg`],
+    blurb: 'Clog charms with the Drop logos, printed in full colour. Each one has a button on the back that pushes into a clog hole. Small parts, not for children under 3.',
+    priceCents: 500, madeToOrder: 'Printed to order · ready in about 1 week', options: [
+      { kind: 'choice', id: 'style', label: 'Charm', values: [
+        { value: 'icon', label: 'D icon', hint: 'Black tile' },
+        { value: 'word', label: 'DROP', hint: 'Black pill' },
+        { value: 'play', label: 'Play button', hint: 'Orange disc' },
+        { value: 'dee', label: 'Orange D', hint: 'Orange tile' },
+        { value: 'set', label: 'Set of 4', extraCents: 1100, hint: 'All four, save €4' },
+      ] },
+    ],
+  },
+  {
+    id: 'hair-clips', category: 'accessories', name: 'Drop hair clips', badge: 'New',
+    image: `${MEDIA}/clips-pair.jpg`, gallery: [`${MEDIA}/clips-pair.jpg`, `${MEDIA}/clip-claw.jpg`, `${MEDIA}/clip-bar.jpg`],
+    blurb: 'Black hair clips with the Drop logo in white and orange. A claw clip to hold your hair up in class, and a logo clip to keep it out of your face.',
+    priceCents: 1000, madeToOrder: 'Printed to order · ready in about 1 week', options: [
+      { kind: 'choice', id: 'style', label: 'Clip', values: [
+        { value: 'bar', label: 'Logo clip', hint: '6.4 cm · DROP wordmark' },
+        { value: 'claw', label: 'Claw clip', extraCents: 400, hint: '8.5 cm · D logo' },
+        { value: 'both', label: 'Both', extraCents: 1000, hint: 'Save €4' },
+      ] },
+    ],
+  },
+  {
     id: 'd-pins', category: 'accessories', name: 'Drop D pins', badge: 'New',
     image: `${MEDIA}/d-set.jpg`,
     gallery: [`${MEDIA}/d-set.jpg`, `${MEDIA}/d-pin.jpg`, `${MEDIA}/d-pinback.jpg`, `${MEDIA}/d-lace.jpg`, `${MEDIA}/d-bag.jpg`],
