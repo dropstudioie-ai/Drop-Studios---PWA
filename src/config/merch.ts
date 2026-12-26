@@ -62,6 +62,15 @@ const MADE = 'Made to order in full colour · ready in about 3 weeks';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((s) => ({ value: s, label: s }));
 
 export const PRODUCTS: MerchProduct[] = [
+  {
+    id: 'my-figure', category: 'crew', name: 'Your own Drop figure', image: `${MEDIA}/crew.jpg`, badge: 'Personalised',
+    blurb: 'Upload a photo of yourself dancing and we make you into a full-colour Drop figure, in your outfit and your pose, on a Drop base with your name.',
+    priceCents: 4500, madeToOrder: 'Made from your photo · we send you a preview to approve · ready in about 4 weeks', options: [
+      { kind: 'photo', id: 'photo', label: 'Your photo', hint: 'One person, full body, head to feet, in good light. Use a photo of yourself only. We use it just to make your figure.' },
+      { kind: 'text', id: 'name', label: 'Name on the base', placeholder: 'e.g. MARIA', maxLength: 12 },
+      FIGURE_SIZE, GIFT_BOX,
+    ],
+  },
   ...TEACHERS.map((t): MerchProduct => ({
     id: `figure-${t.slug}`, category: 'crew', name: `${t.name} figure`, image: figureImage(t.slug), badge: 'New',
     blurb: `Your teacher as a full-colour collectible on a Drop base with their name on the back.`,
