@@ -100,9 +100,13 @@ function OptionPicker({ product, sel, onChange }: { product: MerchProduct; sel: 
         }
         return (
           <Field key={o.id} label={o.label} hint={o.hint}>
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-canvas px-4 text-sm font-semibold text-ink-soft hover:border-accent-500">
-              {sel[o.id] ? `✅ ${sel[o.id]}` : '📷 Choose a photo'}
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && onChange({ ...sel, [o.id]: e.target.files[0].name })} />
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-line bg-canvas px-4 py-2 text-sm font-semibold text-ink-soft hover:border-accent-500">
+              {sel[`${o.id}Preview`] && <img src={sel[`${o.id}Preview`]} alt="Your photo" className="h-20 w-16 rounded-lg object-cover" />}
+              {sel[o.id] ? <span>{sel[o.id]}<span className="block text-xs font-normal text-muted">Tap to change</span></span> : 'Choose a photo'}
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onChange({ ...sel, [o.id]: f.name, [`${o.id}Preview`]: URL.createObjectURL(f) });
+              }} />
             </label>
           </Field>
         );
