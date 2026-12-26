@@ -102,6 +102,18 @@ export const PRODUCTS: MerchProduct[] = [
     ],
   },
   {
+    id: 'bottle', category: 'accessories', name: 'Drop water bottle', badge: 'New',
+    image: `${MEDIA}/bottle-black-white.jpg`,
+    gallery: [`${MEDIA}/bottle-black-white.jpg`, `${MEDIA}/bottle-black.jpg`, `${MEDIA}/bottle-white.jpg`],
+    blurb: 'Insulated stainless steel, 710 ml, with a straw lid and a magnetic phone ring on top to film your choreo. Black with a white D, or white with an orange D.',
+    priceCents: 2500, madeToOrder: 'Pre-order · ready in about 3 weeks', options: [
+      { kind: 'choice', id: 'colour', label: 'Colour', values: [
+        { value: 'black', label: 'Black', hint: 'White D logo' },
+        { value: 'white', label: 'White', hint: 'Orange D logo' },
+      ] },
+    ],
+  },
+  {
     id: 'd-pins', category: 'accessories', name: 'Drop D pins', badge: 'New',
     image: `${MEDIA}/d-set.jpg`,
     gallery: [`${MEDIA}/d-set.jpg`, `${MEDIA}/d-pin.jpg`, `${MEDIA}/d-pinback.jpg`, `${MEDIA}/d-lace.jpg`, `${MEDIA}/d-bag.jpg`],
