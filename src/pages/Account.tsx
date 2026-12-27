@@ -50,6 +50,7 @@ export default function Account() {
   const [pausing, setPausing] = useState<Membership | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [dropCancel, setDropCancel] = useState<Booking | null>(null);
+  const [ticketCancel, setTicketCancel] = useState<Booking | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (data.loading && !data.data) return <PageSpinner />;
@@ -146,7 +147,9 @@ export default function Account() {
               {b.payment_id
                 ? (b.payment?.kind === 'drop_in' && new Date(b.session!.starts_at).getTime() - Date.now() > 60 * 60e3
                   ? <button className="btn-sm btn-ghost text-danger" onClick={() => setDropCancel(b)}>Cancel</button>
-                  : <span className="max-w-28 text-right text-xs text-muted">{b.payment?.kind === 'drop_in' ? 'Less than 1 hour to go: contact the studio' : 'Contact the studio to change'}</span>)
+                  : b.payment?.kind === 'ticket' && new Date(b.session!.starts_at).getTime() - Date.now() >= TICKET_REFUND_MS
+                  ? <button className="btn-sm btn-ghost text-danger" onClick={() => setTicketCancel(b)}>Cancel</button>
+                  : <span className="max-w-28 text-right text-xs text-muted">{b.payment?.kind === 'drop_in' ? 'Less than 1 hour to go: contact the studio' : 'Less than 7 days to go: non-refundable'}</span>)
                 : <button className="btn-sm btn-ghost text-danger" onClick={() => setCancelling(b)}>Cancel</button>}
             </div>
           ))}
@@ -198,6 +201,7 @@ export default function Account() {
 
       {pausing && <PauseSheet membership={pausing} allowance={allowance} onClose={() => setPausing(null)} onDone={() => { toast('Membership paused.'); void data.reload(); }} />}
 
+      {ticketCancel && <TicketCancelSheet booking={ticketCancel} onClose={() => setTicketCancel(null)} onDone={() => { setTicketCancel(null); void data.reload(); }} />}
       {dropCancel && <DropInCancelSheet booking={dropCancel} onClose={() => setDropCancel(null)} onDone={() => { setDropCancel(null); void data.reload(); }} />}
 
       {cancelling && (
@@ -368,6 +372,32 @@ function SendGift({ id, onSent }: { id: string; onSent: () => void }) {
       <label className="text-sm">Send it on <input className="input" type="date" min={today} value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} /></label>
       <button className="btn-primary btn-sm self-end" disabled={busy || !f.email.trim()} onClick={() => void send()}>{busy ? <Spinner className="h-4 w-4" /> : 'Send gift'}</button>
     </div>
+  );
+}
+
+const TICKET_REFUND_MS = 7 * 24 * 60 * 60e3;
+
+/** Cancel a workshop ticket (7+ days before): a refund request the studio approves. */
+function TicketCancelSheet({ booking, onClose, onDone }: { booking: Booking; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const paid = booking.payment?.amount_cents;
+  const price = paid ? formatPrice(paid, 'EUR') : 'what you paid';
+  const go = async () => {
+    setBusy(true);
+    try {
+      await ticketChoices.cancelTicket(booking.id);
+      toast('Cancelled. Refund requested: the studio will review it and email you.');
+      onDone();
+    } catch (e) { toast(messageFor((e as Error).message), 'error'); setBusy(false); }
+  };
+  return (
+    <Sheet open onClose={onClose} title="Cancel your ticket?">
+      <p className="text-ink-soft"><strong>{booking.session!.title}</strong>, {fmt.dateTime(booking.session!.starts_at)}. You paid {price}.</p>
+      <p className="mt-3 text-sm text-ink-soft">Tickets can be cancelled for a refund up to 7 days before the event. The studio reviews it and {price} goes back to your card. Your spot goes to someone else.</p>
+      <button className="btn-primary mt-4 w-full bg-danger" disabled={busy} onClick={() => void go()}>{busy ? 'Cancelling…' : 'Cancel and request a refund'}</button>
+      <button className="btn-ghost mt-3 w-full" onClick={onClose}>Keep my ticket</button>
+    </Sheet>
   );
 }
 

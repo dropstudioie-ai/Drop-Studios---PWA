@@ -84,6 +84,7 @@ const MESSAGES: Record<string, string> = {
   invalid_classes: 'Enter the classes left (1 to 50).',
   dropin_cancel_too_late: 'Drop In classes can be cancelled up to 1 hour before they start. Please contact the studio.',
   class_price_above_credit: 'Your class credit is worth less than this class. Choose a class at the same price, or pay the difference with a Drop In.',
+  ticket_refund_too_late: 'Tickets can be cancelled for a refund up to 7 days before the event. After that they’re non-refundable.',
   ticket_contact_studio: 'Paid tickets can’t be cancelled in the app. Please contact the studio about a refund.',
   style_not_included: 'This dance style isn’t included in your membership.',
   class_excluded: 'This class isn’t included in your membership.',

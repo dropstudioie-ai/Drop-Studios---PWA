@@ -142,7 +142,9 @@ export function TermsContent({ rules }: { rules: Rules }) {
           <li>A <strong>Drop In</strong> is a one-off payment for a single class, at the price shown for that class. You don’t need a membership.</li>
           <li>Workshop and event <strong>tickets</strong> are a one-off payment for a specific event.</li>
           <li>Your spot is held for about 30 minutes while you pay and is released if payment isn’t completed.</li>
-          <li>Drop Ins and tickets can’t be cancelled in the app and are not refundable, unless we cancel or reschedule the class or event, in which case we refund you.</li>
+          <li>Event and workshop tickets can be cancelled in the app up to 7 days before the event, and we refund you. Within 7 days of the event, tickets are non-refundable.</li>
+          <li>Drop Ins can be cancelled in the app up to 1 hour before the class, for a class credit or a refund request.</li>
+          <li>If we cancel or reschedule a class or event, we refund you.</li>
         </ul>
       </section>
 
