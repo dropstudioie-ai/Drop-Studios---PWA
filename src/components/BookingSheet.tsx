@@ -299,7 +299,7 @@ export function BookingSheet({ session, onClose, onChanged, onOpenSession }: Pro
               <p className="text-center text-xs text-muted">Not included in memberships. Tickets are non-refundable unless the studio cancels the event.</p>
             </div>
           ) : (
-            <Notice tone="warn">{opts.session_issue === 'session_full' ? messageFor('session_full') : messageFor('tickets_not_available')}</Notice>
+            <Notice tone="warn">{messageFor(opts.session_issue ?? 'tickets_not_available')}</Notice>
           )
         )}
 
