@@ -296,7 +296,7 @@ export function BookingSheet({ session, onClose, onChanged, onOpenSession }: Pro
               {!opts.ticket_is_member_price && opts.member_ticket_price_cents != null && opts.member_ticket_price_cents < ticketPrice && (
                 <p className="text-center text-sm text-ink-soft">Members pay {formatPrice(opts.member_ticket_price_cents)}.</p>
               )}
-              <p className="text-center text-xs text-muted">Not included in memberships. Tickets are non-refundable unless the studio cancels the event.</p>
+              <p className="text-center text-xs text-muted">Not included in memberships. Cancel up to 7 days before the event for a refund. After that, tickets are non-refundable.</p>
             </div>
           ) : (
             <Notice tone="warn">{messageFor(opts.session_issue ?? 'tickets_not_available')}</Notice>
