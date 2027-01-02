@@ -50,8 +50,8 @@ export async function checkout(req: CheckoutRequest): Promise<({ redirect: strin
 }
 
 /** Cancel / un-cancel a monthly membership (the server applies the 3-month commitment). */
-export const manageSubscription = (action: 'cancel' | 'undo_cancel' | 'end_now' | 'sync_billing', subscriptionId: string, reason?: string) =>
-  invoke<{ ok: boolean; ends_on?: string; payments_left?: number }>('manage-subscription', { action, subscription_id: subscriptionId, reason });
+export const manageSubscription = (action: 'cancel' | 'undo_cancel' | 'end_now' | 'sync_billing' | 'pay_early', subscriptionId: string, reason?: string) =>
+  invoke<{ ok: boolean; ends_on?: string; payments_left?: number; charged?: boolean; queued?: boolean }>('manage-subscription', { action, subscription_id: subscriptionId, reason });
 
 /** Admins only (checked on the server): refund a Square payment. */
 export const adminRefund = (paymentId: string, amountCents: number, reason: string) =>

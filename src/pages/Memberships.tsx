@@ -11,6 +11,7 @@ import type { DanceStyle } from '../api/types';
 import { formatPrice } from '../domain/money';
 import { StudioPhoto } from '../components/StudioPhoto';
 import { WELLHUB_ON_SITE } from '../config/studio';
+import { PayEarlyButton } from '../components/PayEarly';
 
 export default function Memberships() {
   const navigate = useNavigate();
@@ -48,8 +49,9 @@ export default function Memberships() {
 
             {live && (
               <div className="mx-auto mt-8 max-w-3xl rounded-2xl bg-brand-50 p-4 text-center text-brand-900">
-                You’re on <strong>{live.plan_snapshot.plan_name}</strong>. Used this month’s classes? <strong>Upgrade</strong> to a bigger plan below:
-                your current membership stops and the new one starts today.
+                You’re on <strong>{live.plan_snapshot.plan_name}</strong>. Used this month’s classes? <strong>Pay next month now</strong> and
+                your next classes start today, or <strong>upgrade</strong> to a plan with more classes below: your current membership stops and the new one starts today.
+                <div className="mt-3 flex justify-center"><PayEarlyButton subscriptionId={live.id} onPaid={current.reload} /></div>
               </div>
             )}
 
