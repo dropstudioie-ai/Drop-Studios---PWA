@@ -58,7 +58,7 @@ export function PayEarlyButton({ subscriptionId, className, onPaid }: { subscrip
     <div className="rounded-2xl bg-white p-4 text-left text-sm text-ink shadow-lg" role="dialog" aria-label="Pay next month now">
       <p className="font-bold">Pay next month now?</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
-        <li>We charge <strong className="text-ink">{price}</strong> to the card you pay with today, and you get {classes} right away.</li>
+        <li>We charge <strong className="text-ink">{price}</strong> to your saved card today, and you get {classes} right away.</li>
         {d.next_billing_on && <li>Instead of {formatKey(d.next_billing_on, { day: 'numeric', month: 'long' })}, your new month starts today{d.payments_left > 1 ? ', and your later payments move earlier by the same number of days' : ''}.</li>}
         <li>It’s the same membership: no extra payment is added.</li>
       </ul>

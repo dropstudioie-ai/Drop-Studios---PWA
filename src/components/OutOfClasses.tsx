@@ -15,8 +15,7 @@ function Content({ out, onDone }: { out: OutOfClasses; onDone?: () => void }) {
   const p = sub?.sub.plan_snapshot;
   return (
     <>
-      <p className="text-4xl" aria-hidden="true">💃</p>
-      <h2 className="mt-2 font-display text-3xl font-black uppercase leading-none tracking-tight sm:text-4xl">
+      <h2 className="font-display text-3xl font-black uppercase leading-none tracking-tight sm:text-4xl">
         {sub ? 'You’ve used all your classes this month' : 'You’ve run out of classes'}
       </h2>
       <p className="mt-3 text-lg text-white/90">
