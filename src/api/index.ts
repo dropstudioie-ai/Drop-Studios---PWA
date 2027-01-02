@@ -100,6 +100,11 @@ export const api = {
     return error ? [] : (data as Subscription[]);
   },
 
+  /** Whether a monthly member can pay next month now (no classes left), and its price. */
+  canPayEarly: async (subscriptionId: string) =>
+    unwrap(await supabase.rpc('can_pay_early', { p_subscription_id: subscriptionId })) as
+      { ok: boolean; issue: string | null; price_cents: number; currency: string; class_count: number; next_billing_on: string | null; payments_left: number },
+
   /** A loyalty reward added in the last hour (shown after signing up again). */
   hasRecentReward: async (userId: string) => {
     const { data } = await supabase.from('memberships').select('id')

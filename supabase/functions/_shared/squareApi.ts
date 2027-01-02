@@ -118,9 +118,31 @@ export async function syncBillingIfNeeded(db: SupabaseClient, cfg: SquareConfig 
   }
 }
 
+/**
+ * Pay next month now: stop the current Square subscription at the end of its
+ * month, then start a new one for the remaining payments today (which charges
+ * the saved card now). The webhook issues the classes.
+ */
+export async function payEarly(db: SupabaseClient, cfg: SquareConfig, subscriptionId: string, previousNextBillingOn: string): Promise<'charged' | 'failed'> {
+  const { data: before } = await db.from('member_subscriptions').select('pending_restart').eq('id', subscriptionId).maybeSingle();
+  if (!before?.pending_restart) {
+    await syncBillingIfNeeded(db, cfg, subscriptionId);
+    const { data: after } = await db.from('member_subscriptions').select('pending_restart').eq('id', subscriptionId).maybeSingle();
+    if (!after?.pending_restart) {
+      // Square wasn't stopped: nothing changed there, so put the date back.
+      await db.rpc('revert_pay_early', { p_subscription_id: subscriptionId, p_next_billing_on: previousNextBillingOn });
+      return 'failed';
+    }
+  }
+  // If this fails, the hourly subscription job tries again today.
+  const r = await restartDueSubscriptions(db, cfg, subscriptionId);
+  return r.restarted ? 'charged' : 'failed';
+}
+
 /** Start Square again for paused memberships whose new payment date is today. */
-export async function restartDueSubscriptions(db: SupabaseClient, cfg: SquareConfig): Promise<{ restarted: number; failed: number }> {
-  const { data: due } = await db.rpc('subscriptions_due_restart');
+export async function restartDueSubscriptions(db: SupabaseClient, cfg: SquareConfig, onlyId?: string): Promise<{ restarted: number; failed: number }> {
+  const { data: all } = await db.rpc('subscriptions_due_restart');
+  const due = onlyId ? (all ?? []).filter((s: { subscription_id: string }) => s.subscription_id === onlyId) : all;
   let restarted = 0, failed = 0;
   for (const s of (due ?? []) as { subscription_id: string; provider_subscription_id: string | null; provider_customer_id: string | null;
     provider_card_id: string | null; plan_id: string; price_cents: number; payments_left: number; next_billing_on: string }[]) {
