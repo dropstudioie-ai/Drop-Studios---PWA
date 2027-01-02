@@ -32,7 +32,9 @@ export interface RecapGift {
 /** Year-in-review screens go live on this day (admins can preview before). */
 export const REVIEW_YEAR = 2026;
 export const REVIEW_FROM = '2026-12-20';
-export const REVIEW_UNTIL = '2027-02-01';
+// Closed early (2 Jan 2027). The recap code and every member's 2026 data stay for next year:
+// set REVIEW_YEAR and the dates again in December, and put YearReviewBanner back on Home.
+export const REVIEW_UNTIL = '2027-01-02';
 
 export const reviewOpen = (now = new Date()) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(now);
